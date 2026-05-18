@@ -1,0 +1,273 @@
+# SDA = pin.SDA_1
+# SCL = pin.SCL_1
+# SDA_1 = pin.SDA
+# SCL_1 = pin.SCL
+
+import os
+
+from adafruit_servokit import ServoKit
+import board
+import busio
+import time
+from adafruit_pca9685 import PCA9685
+from adafruit_motor import servo
+from approxeng.input.selectbinder import ControllerResource
+
+os.environ['BLINKA_I2C_BUS'] = '1'
+# On the Jetson Nano
+# Bus 0 (pins 28,27) is board SCL_1, SDA_1 in the jetson board definition file
+# Bus 1 (pins 5, 3) is board SCL, SDA in the jetson definition file
+# Default is to Bus 1; We are using Bus 0, so we need to construct the busio first ...
+print("Initializing Servos")
+i2c_bus1=busio.I2C(board.SCL_1, board.SDA_1)
+try:
+#    i2c_bus1=busio.I2C(board.SCL, board.SDA)
+    print("Initializing ServoKit")
+    while not i2c_bus1.try_lock():
+        pass
+    try:
+        print (f'Devices found {[hex(device) for device in i2c_bus1.scan()]}')
+    finally:
+        i2c_bus1.unlock()
+except ValueError as e:
+    print (f'Failed to initialize I2C: {e}')
+
+pca = PCA9685(i2c_bus1, address=0x43)
+pca.frequency=50
+
+class MyServo:
+    def __init__(self, servo, min_angle, max_angle, delay=0.03, left_dir = -1, right_dir=1):
+    	self.servo = servo
+    	self.angle = -1
+    	self.delay = delay
+    	self.min_angle = min_angle
+    	self.max_angle = max_angle
+    	self.left_dir = left_dir
+    	self.right_dir = right_dir
+    
+    def set_angle(self, angle):
+    	if angle < self.min_angle or angle > self.max_angle:
+    	    return
+    	if self.angle == -1 or self.delay == 0:
+    	    self.angle = angle
+    	    self.servo.angle = angle
+    	    return
+    	direction = 1 if self.angle < angle else -1
+    	while (self.angle != angle):
+    	    self.angle += direction
+    	    self.servo.angle = self.angle
+    	    time.sleep(self.delay)
+
+    def get_left_dir(self):
+        return self.left_dir
+
+    def get_right_dir(self):
+        return self.right_dir
+
+class Recorder:
+    def __init__(self):
+        self.record_steps = [] # list of Tuples ('servo', angle)
+        
+    def save_servo(self, servo_name, angle):
+        self.record_steps.append((servo, angle))
+
+    def __del__(self):
+        print (f'Recorded steps: {self.record_steps}')
+        
+class MyServoController:
+
+    def __init__(self):
+    	self.servos = {}
+    	self.servos['claw'] = MyServo(servo.Servo(pca.channels[0], min_pulse=500, max_pulse=2600), 40, 120)
+    	self.servos['shoulder_turn'] = MyServo(servo.Servo(pca.channels[1], min_pulse=500, max_pulse=2600), 50, 150)
+    	self.servos['shoulder_lift'] = MyServo(servo.Servo(pca.channels[2], min_pulse=500, max_pulse=2600), 60, 120)
+    	self.servos['elbow_lift'] = MyServo(servo.Servo(pca.channels[3], min_pulse=500, max_pulse=2600), 20, 120, left_dir=1, right_dir=-1)
+    	self.servos['wrist_lift'] = MyServo(servo.Servo(pca.channels[4], min_pulse=500, max_pulse=2600), 0, 90)
+    	self.servos['wrist_turn'] = MyServo(servo.Servo(pca.channels[5], min_pulse=500, max_pulse=2600), 50, 150)
+    	self.servos['indicator'] = MyServo(servo.Servo(pca.channels[6], min_pulse=500, max_pulse=2600), 45, 135)
+    	self.indicator_positions = {135: 'shoulder', 90: 'elbow', 45: 'wrist'}
+    	self.move_step_incr = 2
+    	self.state = 'init' # Can be 'init'. 'awake'
+
+    	self.recorder = None
+    	self.last_servo_moved = None
+    	print("Done initializing")
+
+    def wakeup_sequence(self):
+        if self.state != 'init':
+    	    return
+        self.state = 'awake'
+
+        self.servos['indicator'].set_angle(135)
+        self.servos['shoulder_lift'].set_angle(121)
+        self.servos['elbow_lift'].set_angle(36)
+        self.servos['wrist_lift'].set_angle(51)
+        self.servos['claw'].set_angle(70)
+        self.servos['wrist_turn'].set_angle(100)
+        self.servos['shoulder_turn'].set_angle(90)
+
+        self.servos['elbow_lift'].set_angle(60)
+        self.servos['wrist_lift'].set_angle(30)
+        self.servos['shoulder_lift'].set_angle(90)
+        self.servos['elbow_lift'].set_angle(80)
+        self.last_servo_moved = 'elbow_lift'
+    
+    def sleep_sequence(self):
+        if self.state != 'awake':
+            return
+        self.state = 'init'
+
+        self.servos['indicator'].set_angle(135)
+        self.servos['elbow_lift'].set_angle(81)
+        self.servos['shoulder_lift'].set_angle(91)
+        self.servos['wrist_lift'].set_angle(31)
+
+        self.servos['claw'].set_angle(71)
+        self.servos['wrist_turn'].set_angle(101)
+        self.servos['shoulder_turn'].set_angle(91)
+
+        self.servos['elbow_lift'].set_angle(61)
+        self.servos['wrist_lift'].set_angle(50)
+        self.servos['elbow_lift'].set_angle(35)
+        self.servos['shoulder_lift'].set_angle(120)
+        self.last_servo_moved = 'shoulder_lift'
+        
+    def claw_action(self, open=False):
+        if self.state != 'awake':
+            return
+        self.record_last_servo()
+        angle = self.servos['claw'].angle-self.move_step_incr if open else self.servos['claw'].angle+self.move_step_incr
+        self.servos['claw'].set_angle(angle)
+        self.last_servo_moved = f'claw'
+
+    def indicator_action(self):
+    	if self.state != 'awake':
+    	    return
+    	angle = (self.servos['indicator'].angle-45)
+    	angle = 135 if angle == 0 else angle
+    	self.servos['indicator'].set_angle(angle)
+
+    def get_current_servo_base_name(self):
+        assert self.state == 'awake'
+        assert self.servos['indicator'].angle in self.indicator_positions
+        return self.indicator_positions[self.servos['indicator'].angle]
+
+    def servo_action(self, left, right, up, down):
+        if self.state != 'awake':
+            return
+        servo_base_name = self.get_current_servo_base_name()
+        if servo_base_name in 'elbow':
+            right = left = False
+        if servo_base_name in 'shoulder':
+            up = down = False
+        if left or right:
+            servo_name = f'{servo_base_name}_turn'
+        elif up or down:
+            servo_name = f'{servo_base_name}_lift'
+        else:
+            print (f'No action requested!')
+            return
+        assert servo_name in self.servos
+        active_servo = self.servos[servo_name]
+        if left or up:
+            direction = active_servo.get_left_dir()
+        elif right or down:
+            direction = active_servo.get_right_dir()
+        angle = active_servo.angle + direction * self.move_step_incr
+        active_servo.set_angle(angle)
+        self.last_servo_moved = 'servo_name'
+
+    def start_record(self):
+        self.recorder = Recorder()
+
+    def record_last_servo(self, current_servo):
+        pass
+        #if self.recorder is not None:
+        #    last_servo = self.last_servo_moved
+        #    if last_servo != 
+        #    self.recorder.save_servo()
+
+    def __del__(self):
+        print (f'Destructor MyServoController')
+        self.sleep_sequence()
+
+ctrler = MyServoController()
+#ctrler.wakeup_sequence()
+#ctrler.sleep_sequence()
+
+#last_presses = None
+recording = False
+exiting = False
+try:
+    with ControllerResource() as joystick:
+        print(f'Found a gamepad {type(joystick).__name__} and connected')
+        while joystick.connected:
+            # left joystick (left-right)
+            left_x = joystick.lx
+            # left joystick (up-down)
+            left_y = joystick.ly
+            # right joystick (left-right)
+            right_x = joystick.rx
+            # right joystick (up-down)
+            right_y = joystick.ry
+            # left trigger
+            lt = joystick.lt
+            # right trigger
+            rt = joystick.rt
+
+            presses = joystick.check_presses()
+            # Y button
+            dup = presses.dup
+            # A button
+            ddown = presses.ddown
+            # X button
+            dleft = presses.dleft
+            # B button
+            dright = presses.dright
+            
+            if dup == 1: # Y
+                print (f'dup')
+                ctrler.wakeup_sequence()
+                exiting = False
+            if ddown == 1: # A
+                print (f'ddown')
+                ctrler.indicator_action()
+                exiting = False
+            if dleft == 1: # X
+                print (f'dleft for exit')
+                if exiting:
+                    break
+                exiting = True
+                print (f'Press again to exit')
+            if dright == 1: # B
+                if not recording:
+                    print (f'Start recording')
+                    ctrler.start_record()
+                    recording = True
+                exiting = False
+                print (f'dright')
+            if left_y == -1 or left_y == 1:
+                exiting = False
+                print (f'left_y {left_y}')
+            if left_x == -1 or left_x == 1:
+                exiting = False
+                ctrler.servo_action(left_x == -1, left_x == 1, False, False)
+                print (f'left_x {left_x}')
+            if right_x == -1 or right_x == 1:
+                exiting = False
+                print (f'right_x {right_x}')
+            if right_y == -1 or right_y == 1:
+                exiting = False
+                ctrler.servo_action(False, False, right_y == -1, right_y == 1)
+                print (f'right_y {right_y}')
+            if lt == 1.0:
+                print (f'left_trigger')
+                ctrler.claw_action(open=True)
+            if rt == 1.0:
+                print (f'right_trigger')
+                ctrler.claw_action(open=False)
+            time.sleep(0.1)
+    print (f'Connection to gamepad lost')
+except IOError:
+    print ('Unable to find any gamepad')
+
