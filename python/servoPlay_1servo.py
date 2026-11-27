@@ -49,24 +49,25 @@ sweep = range(180,0, -1)
 for degree in sweep :
     servo0.angle=degree
     time.sleep(0.03)
-    
+
+
 #last_presses = None
 #while True:
-#       with ControllerResource() as joystick:
-#           print(type(joystick).__name__)
-#           while joystick.connected:
-#                axis_list = [ 'lx', 'ry' ]
-#                for axis_name in axis_list:
-#                    # desired_angle is in degrees
-#                    joystick_value = joystick[axis_name]
-#                    # The joystick value goes from -1.0 ... 1.0 (a range of 2)
-#                    # Normalize within a range of 180 degrees
-#                    desired_angle = (joystick_value+1)/2*180
-#                    
-#                    if  axis_name == 'lx' :
-#                        kit.servo[0].angle=desired_angle
-#                        # print(axis_name, joystick[axis_name])
-#                        
-#                    if axis_name == 'ry' :
-#                         kit.continuous_servo[1].throttle=joystick[axis_name]
-#            
+#    with ControllerResource() as joystick:
+#        print(type(joystick).__name__)
+#        while joystick.connected:
+#             axis_list = [ 'lx', 'ry' ]
+#             for axis_name in axis_list:
+#                 # desired_angle is in degrees
+#                 joystick_value = joystick[axis_name]
+#                 # The joystick value goes from -1.0 ... 1.0 (a range of 2)
+#                 # Normalize within a range of 180 degrees
+#                 desired_angle = (joystick_value+1)/2*180
+#                 
+#                 if  axis_name == 'lx' :
+#                     kit.servo[0].angle=desired_angle
+#                      print(axis_name, joystick[axis_name])
+#                     
+#                 if axis_name == 'ry' :
+#                      kit.continuous_servo[1].throttle=joystick[axis_name]
+#         

@@ -41,7 +41,7 @@ pca = PCA9685(i2c_bus1, address=0x43)
 pca.frequency=50
 
 class MyServo:
-    def __init__(self, servo, min_angle, max_angle, delay=0.03, left_dir = -1, right_dir=1):
+    def __init__(self, servo, min_angle, max_angle, delay=0.05, left_dir = -1, right_dir=1):
         self.servo = servo
         self.angle = -1
         self.delay = delay
@@ -97,10 +97,10 @@ class MyServoController:
         self.servos = {}
         self.servos['claw'] = MyServo(servo.Servo(pca.channels[0], min_pulse=500, max_pulse=2600), 40, 120)
         self.servos['shoulder_turn'] = MyServo(servo.Servo(pca.channels[1], min_pulse=500, max_pulse=2600), 50, 150)
-        self.servos['shoulder_lift'] = MyServo(servo.Servo(pca.channels[2], min_pulse=500, max_pulse=2600), 60, 120)
-        self.servos['elbow_lift'] = MyServo(servo.Servo(pca.channels[3], min_pulse=500, max_pulse=2600), 20, 120, left_dir=1, right_dir=-1)
+        self.servos['shoulder_lift'] = MyServo(servo.Servo(pca.channels[2], min_pulse=500, max_pulse=2600), 10, 120)
+        self.servos['elbow_lift'] = MyServo(servo.Servo(pca.channels[3], min_pulse=500, max_pulse=2600), 45, 135, left_dir=1, right_dir=-1)
         self.servos['wrist_lift'] = MyServo(servo.Servo(pca.channels[4], min_pulse=500, max_pulse=2600), 0, 90)
-        self.servos['wrist_turn'] = MyServo(servo.Servo(pca.channels[5], min_pulse=500, max_pulse=2600), 50, 150)
+        self.servos['wrist_turn'] = MyServo(servo.Servo(pca.channels[5], min_pulse=500, max_pulse=2600), 0, 150)
         self.servos['indicator'] = MyServo(servo.Servo(pca.channels[6], min_pulse=500, max_pulse=2600), 45, 135)
         self.indicator_positions = {135: 'shoulder', 90: 'elbow', 45: 'wrist'}
         self.move_step_incr = 1
@@ -118,16 +118,16 @@ class MyServoController:
         self.state = 'awake'
 
         self.servos['indicator'].set_angle(135)
-        self.servos['shoulder_lift'].set_angle(121)
-        self.servos['elbow_lift'].set_angle(36)
-        self.servos['wrist_lift'].set_angle(51)
+        self.servos['shoulder_lift'].set_angle(11)
+        self.servos['elbow_lift'].set_angle(61)
+        self.servos['wrist_lift'].set_angle(61)
         self.servos['claw'].set_angle(70)
-        self.servos['wrist_turn'].set_angle(100)
+        self.servos['wrist_turn'].set_angle(1)
         self.servos['shoulder_turn'].set_angle(90)
 
-        self.servos['elbow_lift'].set_angle(60)
+        self.servos['elbow_lift'].set_angle(71)
         self.servos['wrist_lift'].set_angle(30)
-        self.servos['shoulder_lift'].set_angle(90)
+        self.servos['shoulder_lift'].set_angle(40)
         self.servos['elbow_lift'].set_angle(80)
         self.last_servo_moved = 'elbow_lift'
 
@@ -146,19 +146,19 @@ class MyServoController:
         self.state = 'init'
         self.record_last_servo(current_servo_name='indicator')
         self.servos['indicator'].set_angle(135)
-        self.servos['elbow_lift'].set_angle(81)
-        self.servos['shoulder_lift'].set_angle(91)
+        self.servos['elbow_lift'].set_angle(79)
+        self.servos['shoulder_lift'].set_angle(41)
         self.servos['wrist_lift'].set_angle(31)
 
         self.servos['claw'].set_angle(71)
-        self.servos['wrist_turn'].set_angle(101)
+        self.servos['wrist_turn'].set_angle(0)
         self.servos['shoulder_turn'].set_angle(91)
 
-        self.servos['elbow_lift'].set_angle(61)
-        self.servos['wrist_lift'].set_angle(50)
-        self.servos['elbow_lift'].set_angle(35)
-        self.servos['shoulder_lift'].set_angle(120)
-        self.last_servo_moved = 'shoulder_lift'
+        self.servos['elbow_lift'].set_angle(70)
+        self.servos['wrist_lift'].set_angle(60)
+        self.servos['shoulder_lift'].set_angle(10)
+        self.servos['elbow_lift'].set_angle(60)
+        self.last_servo_moved = 'elbow_lift'
 
     def get_current_servo_base_name(self):
         assert self.state == 'awake'
@@ -187,8 +187,8 @@ class MyServoController:
         servo_base_name = self.get_current_servo_base_name()
         if servo_base_name in 'elbow':
             right = left = False
-        if servo_base_name in 'shoulder':
-            up = down = False
+        #if servo_base_name in 'shoulder':
+        #    up = down = False
         if left or right:
             servo_name = f'{servo_base_name}_turn'
         elif up or down:
@@ -205,6 +205,7 @@ class MyServoController:
 
         self.record_last_servo(current_servo_name=servo_name)
         angle = active_servo.angle + direction * self.move_step_incr
+        print (f'set {servo_name} to {angle}')
         active_servo.set_angle(angle)
         self.last_servo_moved = servo_name
 
