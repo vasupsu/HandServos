@@ -2,6 +2,10 @@
 
 Arm control with a PCA9685 servo board (I2C bus 0) and a USB gamepad.
 
+![Arm setup: 6-DOF MG996R arm with a CSI camera on the wrist](docs/arm_setup.jpg)
+
+*The setup: ROT3U 6-DOF aluminium arm with MG996R servos, driven by a PCA9685 from a Jetson Orin Nano, with a CSI camera mounted on the wrist.*
+
 ## Installation
 
 One-time setup on the Jetson (from any directory):
