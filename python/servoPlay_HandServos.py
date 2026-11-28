@@ -95,7 +95,7 @@ class MyServoController:
 
     def __init__(self):
         self.servos = {}
-        self.servos['claw'] = MyServo(servo.Servo(pca.channels[0], min_pulse=500, max_pulse=2600), 40, 120)
+        self.servos['claw'] = MyServo(servo.Servo(pca.channels[0], min_pulse=500, max_pulse=2600), 15, 120)
         self.servos['shoulder_turn'] = MyServo(servo.Servo(pca.channels[1], min_pulse=500, max_pulse=2600), 50, 150)
         self.servos['shoulder_lift'] = MyServo(servo.Servo(pca.channels[2], min_pulse=500, max_pulse=2600), 10, 120)
         self.servos['elbow_lift'] = MyServo(servo.Servo(pca.channels[3], min_pulse=500, max_pulse=2600), 45, 135, left_dir=1, right_dir=-1)
