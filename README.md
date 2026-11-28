@@ -51,9 +51,42 @@ python -c "import cv2; print([l for l in cv2.getBuildInformation().splitlines() 
 
 If OpenCV fails with a NumPy `_ARRAY_API` error, run `pip install "numpy<2"`.
 
+## Refactored teleop (fixed joystick mapping)
+
+`run_teleop.py` replaces joint selection with a fixed mapping: every stick/button
+drives one joint, all joints can move at once, and stick deflection sets speed.
+
+```bash
+cd HandServos/python
+python run_teleop.py --test-pad     # check what your gamepad reports (axis/button names)
+python run_teleop.py --sim          # real gamepad, fake servos: check the mapping safely
+python run_teleop.py                # real arm
+python run_teleop.py --camera       # also save CSI camera frames while recording
+python camera_test.py               # grab a frame from the CSI camera
+python tests/test_core.py           # hardware-free tests
 ```
 
-## How to run
+| Input | Action |
+|---|---|
+| Left stick left/right, up/down | shoulder turn, shoulder lift |
+| Right stick left/right, up/down | wrist turn, elbow lift |
+| L1 / R1 | wrist lift down / up |
+| LT / RT | claw open / close |
+| D-pad up | wake |
+| D-pad right | start / stop recording |
+| D-pad down | save waypoint |
+| Start | replay last recording (or `--replay FILE`) |
+| D-pad left (twice) | sleep and quit |
+
+The mapping lives in `CONTROLS` in `teleop.py`; use sign `-1` to reverse a joint.
+Limits and speeds are in `arm.py`. The arm is assumed to start at the rest pose
+(the end of the original sleep sequence), so wake it from there.
+
+Recordings are saved to `recordings/` as JSON with timestamped poses (20 Hz),
+waypoints and optional camera frames. Old files from `servoPlay_HandServos.py`
+still load. The original script is unchanged.
+
+## How to run (original script)
 
 ```bash
 cd ServoKit
