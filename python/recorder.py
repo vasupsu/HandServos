@@ -7,7 +7,9 @@ A recording is a JSON file:
   "rate_hz": 20,
   "samples":   [[t_seconds, angle_for_each_joint...], ...],   # continuous trajectory
   "waypoints": [{"name": "grab", "pose": {"claw": 70, ...}}],   # saved keyframes
-  "frames":    [[t_seconds, "frames/000012.jpg"], ...]          # optional camera frames
+  "frames":    [[t_seconds, "rec_x_frames/usb/000012.jpg", "usb"], ...]  # optional camera
+                                                                         # frames (camera name
+                                                                         # is the 3rd item)
 }
 The old format (a flat list of [joint, angle] pairs from servoPlay_HandServos.py)
 is still loadable and is converted to waypoints.
@@ -52,8 +54,8 @@ class Recorder:
         self.rec.samples.append([t] + [round(pose[n], 2) for n in self.rec.joints])
         return t
 
-    def add_frame(self, t, filename):
-        self.rec.frames.append([t, filename])
+    def add_frame(self, t, filename, camera=None):
+        self.rec.frames.append([t, filename] if camera is None else [t, filename, camera])
 
     def add_waypoint(self, pose, name=None):
         name = name or f'wp{len(self.rec.waypoints) + 1}'

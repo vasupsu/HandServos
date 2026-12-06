@@ -100,14 +100,14 @@ def apply_deadzone(v, dz):
 
 class Teleop:
     def __init__(self, arm, controls=CONTROLS, deadzone=0.15, out_dir='recordings',
-                 rate_hz=20.0, camera=None, frame_every=4, replay_path=None,
+                 rate_hz=20.0, cameras=None, frame_every=4, replay_path=None,
                  clock=time.monotonic, exit_window=3.0):
         self.arm = arm
         self.controls = controls
         self.deadzone = deadzone
         self.out_dir = out_dir
         self.rate_hz = rate_hz
-        self.camera = camera
+        self.cameras = dict(cameras or {})     # name -> camera (read/save/release)
         self.frame_every = frame_every
         self.replay_path = replay_path
         self.clock = clock
@@ -194,15 +194,17 @@ class Teleop:
     def _record_tick(self, now):
         t = self.recorder.add_sample(self.arm.get_pose(), now)
         self._samples_seen += 1
-        if self.camera is not None and self._samples_seen % self.frame_every == 1:
-            frame = self.camera.read()
-            if frame is not None:
-                rel = os.path.join(f'{self._stamp}_frames',
+        if self.cameras and self._samples_seen % self.frame_every == 1:
+            for name, cam in self.cameras.items():
+                frame = cam.read()       # newest frame, returns immediately
+                if frame is None:
+                    continue
+                rel = os.path.join(f'{self._stamp}_frames', name,
                                    f'{self._samples_seen:06d}.jpg')
                 path = os.path.join(self.out_dir, rel)
                 os.makedirs(os.path.dirname(path), exist_ok=True)
-                self.camera.save(path, frame)
-                self.recorder.add_frame(t, rel)
+                cam.save(path, frame)
+                self.recorder.add_frame(t, rel, name)
 
     def save_recording(self):
         if self.recorder.is_empty():
@@ -235,5 +237,5 @@ class Teleop:
         if self.recorder.recording:
             self.recorder.stop()
         self.save_recording()
-        if self.camera is not None:
-            self.camera.release()
+        for cam in self.cameras.values():
+            cam.release()

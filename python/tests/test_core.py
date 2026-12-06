@@ -179,6 +179,109 @@ def test_exit_needs_double_press_within_window():
     assert arm.awake
 
 
+class FakeCamera:
+    def __init__(self, name):
+        self.name = name
+        self.released = False
+        self.reads = 0
+
+    def read(self):
+        self.reads += 1
+        return f'{self.name}-frame-{self.reads}'
+
+    def save(self, path, frame):
+        with open(path, 'w') as f:
+            f.write(frame)
+        return True
+
+    def release(self):
+        self.released = True
+
+
+def test_teleop_saves_frames_from_all_cameras():
+    arm, clock = make_arm()
+    out = tempfile.mkdtemp()
+    cams = {'csi': FakeCamera('csi'), 'usb': FakeCamera('usb')}
+    tele = Teleop(arm, out_dir=out, clock=clock, cameras=cams, frame_every=4)
+    tele.step(InputState(pressed={'dup'}), 0.05)
+    tele.step(InputState(pressed={'dright'}), 0.05)             # start recording
+    for _ in range(12):
+        clock.t += 0.05
+        tele.step(InputState(axes={'lx': 1.0}), 0.05)
+    tele.step(InputState(pressed={'dright'}), 0.05)             # stop + save
+    rec = load_recording(tele.last_saved, JOINT_NAMES)
+    by_cam = {}
+    for t, path, cam in rec.frames:
+        by_cam.setdefault(cam, []).append(path)
+        assert os.path.exists(os.path.join(out, path)), path
+    assert set(by_cam) == {'csi', 'usb'} and len(by_cam['csi']) == len(by_cam['usb']) >= 3
+    assert all('/csi/' in p or os.sep + 'csi' + os.sep in p for p in by_cam['csi'])
+    tele.shutdown()
+    assert all(c.released for c in cams.values())
+
+
+def test_camera_pipelines():
+    from camera import csi_pipeline, usb_pipeline
+    p = csi_pipeline(sensor_id=1, exposure_compensation=1)
+    assert 'nvarguscamerasrc sensor-id=1 exposurecompensation=1' in p
+    assert p.endswith('appsink drop=true max-buffers=1 sync=false')
+    u = usb_pipeline('/dev/video3', mjpg=True)
+    assert 'v4l2src device=/dev/video3' in u and 'jpegdec' in u
+    assert u.endswith('appsink drop=true max-buffers=1 sync=false')
+    assert 'image/jpeg' not in usb_pipeline()
+    # both cameras default to 1280x720 (CSI captures in the 1280x720 sensor mode)
+    assert 'width=1280, height=720, format=(string)BGRx' in csi_pipeline()
+    assert 'width=1280, height=720, framerate=30/1' in csi_pipeline()
+    assert 'width=1920, height=1080, framerate=30/1' in csi_pipeline(capture_width=1920, capture_height=1080)
+    assert 'video/x-raw, width=1280, height=720, framerate=30/1' in usb_pipeline()
+
+
+def test_gst_camera_background_reader_rotate_and_release():
+    try:
+        import numpy as np
+        import cv2  # noqa: F401
+    except ImportError:
+        print('   (skipped: needs numpy + cv2)')
+        return
+    import time
+    from camera import GstCamera
+
+    class FakeCapture:
+        def __init__(self, ok=True):
+            self.ok = ok
+            self.n = 0
+            self.released = False
+
+        def isOpened(self):
+            return self.ok
+
+        def read(self):
+            time.sleep(0.005)
+            self.n += 1
+            return True, np.full((4, 6, 3), self.n % 255, np.uint8)
+
+        def release(self):
+            self.released = True
+
+    cap = FakeCapture()
+    cam = GstCamera('pipeline', name='fake', rotate=90, capture_factory=lambda p: cap)
+    time.sleep(0.1)
+    t0 = time.time()
+    f1 = cam.read()
+    assert time.time() - t0 < 0.05              # returns immediately, never blocks
+    assert f1.shape == (6, 4, 3)                # 90 degree rotation swaps h and w
+    time.sleep(0.05)
+    f2 = cam.read()
+    assert f2[0, 0, 0] != f1[0, 0, 0] and cam.frames_received > 2   # keeps updating
+    cam.release()
+    assert cap.released
+    try:
+        GstCamera('p', capture_factory=lambda p: FakeCapture(ok=False))
+        assert False, 'should have raised'
+    except RuntimeError as e:
+        assert 'Unable to open' in str(e)
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     for t in tests:

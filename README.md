@@ -65,8 +65,8 @@ cd HandServos/python
 python run_teleop.py --test-pad     # check what your gamepad reports (axis/button names)
 python run_teleop.py --sim          # real gamepad, fake servos: check the mapping safely
 python run_teleop.py                # real arm
-python run_teleop.py --camera       # also save CSI camera frames while recording
-python camera_test.py               # grab a frame from the CSI camera
+python run_teleop.py --cameras csi usb   # also save frames from both cameras while recording
+python camera_test.py               # grab a frame from each camera
 python tests/test_core.py           # hardware-free tests
 ```
 
@@ -89,6 +89,43 @@ Limits and speeds are in `arm.py`. The arm is assumed to start at the rest pose
 Recordings are saved to `recordings/` as JSON with timestamped poses (20 Hz),
 waypoints and optional camera frames. Old files from `servoPlay_HandServos.py`
 still load. The original script is unchanged.
+
+## Cameras
+
+Two cameras are supported through GStreamer (`camera.py`):
+
+- `csi`: the IMX219 CSI camera on the wrist (`nvarguscamerasrc`), captured in the
+  sensor's 1280x720 mode. That mode can look more zoomed in than 1920x1080; if you
+  want the wider view, call `csi_pipeline(capture_width=1920, capture_height=1080)`
+  (it is scaled down to 1280x720).
+- `usb`: the fixed overhead USB camera (`v4l2src`, default `/dev/video1`), 1280x720.
+
+Both default to 1280x720 and 30 fps. Each camera has a background reader thread, so
+reading a frame never stalls the control loop, and the pipelines use
+`appsink drop=true max-buffers=1 sync=false` so you always get the newest frame.
+
+**Warm-up.** The CSI camera's auto-exposure and white balance need a few seconds
+after opening; the first frames are dark with a colour cast. The tools wait 5 seconds
+after opening the cameras (`--camera-warmup` / `--warmup` to change it).
+
+```bash
+python camera_test.py                              # saves csi_test.jpg and usb_test.jpg
+python camera_test.py --cameras usb --usb-device /dev/video0
+python camera_test.py --usb-rotate 90              # rotate the USB image (0/90/180/270)
+python camera_test.py --usb-mjpg                   # ask the USB camera for MJPEG
+python camera_test.py --csi-exposure-comp 1        # brighten the CSI image (-2..2)
+
+python run_teleop.py --cameras csi usb             # save frames from both while recording
+python run_teleop.py --cameras usb --frame-every 2 # USB only, a frame every 2 ticks (10 Hz)
+```
+
+While recording, frames go to `recordings/<name>_frames/csi/` and
+`recordings/<name>_frames/usb/` (every 4th control tick, 5 Hz, by default). Each frame
+is listed in the recording's JSON as `[time, path, camera]`, so it lines up with the
+arm poses.
+
+If a camera does not open, check that OpenCV has GStreamer (see Installation) and,
+for the USB camera, find the device with `v4l2-ctl --list-devices`.
 
 ## How to run (original script)
 

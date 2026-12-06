@@ -3,7 +3,7 @@
     python run_teleop.py                    # real arm
     python run_teleop.py --sim              # fake servos, real gamepad (check the mapping)
     python run_teleop.py --test-pad         # print what your gamepad reports
-    python run_teleop.py --camera           # also save camera frames while recording
+    python run_teleop.py --cameras csi usb  # also save frames from both cameras while recording
     python run_teleop.py --replay FILE      # file used by the replay button (start)
 
 Controls (edit CONTROLS in teleop.py):
@@ -29,7 +29,16 @@ def parse_args(argv):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--sim', action='store_true', help='use fake servos')
-    p.add_argument('--camera', action='store_true', help='save CSI camera frames while recording')
+    p.add_argument('--cameras', nargs='+', choices=['csi', 'usb'], default=[],
+                   help='save frames from these cameras while recording')
+    p.add_argument('--camera-warmup', type=float, default=5.0,
+                   help='seconds to let auto-exposure settle after opening cameras')
+    p.add_argument('--usb-device', default='/dev/video1')
+    p.add_argument('--usb-rotate', type=int, default=0, choices=[0, 90, 180, 270])
+    p.add_argument('--usb-mjpg', action='store_true', help='request MJPEG from the USB camera')
+    p.add_argument('--csi-sensor', type=int, default=0)
+    p.add_argument('--frame-every', type=int, default=4,
+                   help='save camera frames every N control ticks (20 Hz / N)')
     p.add_argument('--replay', metavar='FILE', help='recording to replay with the replay button')
     p.add_argument('--out-dir', default='recordings')
     p.add_argument('--rate', type=float, default=20.0, help='control loop Hz')
@@ -57,12 +66,17 @@ def main(argv=None):
 
     backend = SimBackend() if args.sim else PCA9685Backend()
     arm = Arm(backend)
-    camera = None
-    if args.camera:
-        from camera import CsiCamera
-        camera = CsiCamera()
+    cameras = {}
+    if args.cameras:
+        from camera import open_cameras
+        cameras = open_cameras(
+            args.cameras, warmup=args.camera_warmup,
+            csi_kw={'sensor_id': args.csi_sensor},
+            usb_kw={'device': args.usb_device, 'rotate': args.usb_rotate,
+                    'mjpg': args.usb_mjpg})
     teleop = Teleop(arm, CONTROLS, deadzone=args.deadzone, out_dir=args.out_dir,
-                    rate_hz=args.rate, camera=camera, replay_path=args.replay)
+                    rate_hz=args.rate, cameras=cameras, replay_path=args.replay,
+                    frame_every=args.frame_every)
 
     period = 1.0 / args.rate
     try:
