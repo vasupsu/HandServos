@@ -32,8 +32,7 @@ CONTROLS = {
         'r1': ('elbow_lift', -1),   # up
         'l1': ('elbow_lift', +1),   # down
     },
-    # buttons pressed once -> action. (Same d-pad names as the original script:
-    # dup=wake, dleft=exit, dright=record, ddown=waypoint.)
+    # buttons pressed once -> action (Luna: square=Y, triangle=X, circle=B, cross=A).
     'actions': {
         'square': 'wake',
         'triangle': 'exit',

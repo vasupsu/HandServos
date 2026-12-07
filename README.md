@@ -85,14 +85,14 @@ python run_teleop.py --pca9685-address 0x41   # board at a different address
 | Input | Action |
 |---|---|
 | Left stick left/right, up/down | shoulder turn, shoulder lift |
-| Right stick left/right, up/down | wrist turn, elbow lift |
-| L1 / R1 | wrist lift down / up |
+| Right stick left/right, up/down | wrist turn, wrist lift |
+| L1 (LB) / R1 (RB) | elbow lift down / up |
 | LT / RT | claw open / close |
-| D-pad up | wake |
-| D-pad right | start / stop recording |
-| D-pad down | save waypoint |
-| Start | replay last recording (or `--replay FILE`) |
-| D-pad left (twice) | sleep and quit |
+| Y (square) | wake |
+| B (circle) | start / stop recording |
+| A (cross) | save waypoint |
+| Menu (start) | replay last recording (or `--replay FILE`) |
+| X (triangle), twice | sleep and quit |
 
 The mapping lives in `CONTROLS` in `teleop.py`; use sign `-1` to reverse a joint.
 Limits and speeds are in `arm.py`. The arm is assumed to start at the rest pose

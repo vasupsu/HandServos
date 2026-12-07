@@ -42,8 +42,8 @@ axes:
 buttons:
   cross: 304      # A (south)
   circle: 305     # B (east)
-  square: 308     # X (west)
-  triangle: 307   # Y (north)
+  square: 308     # Y
+  triangle: 307   # X
   l1: 310         # LB
   r1: 311         # RB
   start: 315      # Menu

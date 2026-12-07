@@ -113,17 +113,17 @@ def run_teleop_ticks(teleop, states, dt=0.05):
 def test_teleop_mapping_simultaneous_and_directions():
     arm, clock = make_arm()
     tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock)
-    tele.step(InputState(pressed={'dup'}), 0.05)       # wake
+    tele.step(InputState(pressed={'square'}), 0.05)       # wake
     assert arm.awake
     before = arm.get_pose()
     # push left stick right+up, right stick up, hold R1, pull right trigger, for 1 s
     state = InputState(axes={'lx': 1.0, 'ly': -1.0, 'ry': -1.0, 'rt': 1.0}, held={'r1'})
     run_teleop_ticks(tele, [state] * 20)
     after = arm.get_pose()
-    assert after['shoulder_turn'] > before['shoulder_turn']     # lx +1 -> +angle
+    assert after['shoulder_turn'] < before['shoulder_turn']     # lx +1, sign -1 -> -angle
     assert after['shoulder_lift'] < before['shoulder_lift']     # ly -1 -> -angle
-    assert after['elbow_lift'] > before['elbow_lift']           # ry -1, sign -1 -> +angle
-    assert after['wrist_lift'] < before['wrist_lift']           # R1 = up = -angle
+    assert after['wrist_lift'] < before['wrist_lift']           # ry -1, sign +1 -> -angle
+    assert after['elbow_lift'] < before['elbow_lift']           # R1 = up = -angle
     assert after['claw'] > before['claw']                       # RT closes
     assert after['wrist_turn'] == before['wrist_turn']          # untouched joint
 
@@ -133,7 +133,7 @@ def test_teleop_ignores_input_until_awake_and_deadzone():
     tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock)
     tele.step(InputState(axes={'lx': 1.0}), 0.05)               # asleep: nothing happens
     assert arm._pose is None
-    tele.step(InputState(pressed={'dup'}), 0.05)
+    tele.step(InputState(pressed={'square'}), 0.05)
     before = arm.get_pose()
     tele.step(InputState(axes={'lx': 0.1}), 0.05)               # inside deadzone
     assert arm.get_pose() == before
@@ -142,7 +142,7 @@ def test_teleop_ignores_input_until_awake_and_deadzone():
 def test_teleop_limits_hold():
     arm, clock = make_arm()
     tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock)
-    tele.step(InputState(pressed={'dup'}), 0.05)
+    tele.step(InputState(pressed={'square'}), 0.05)
     run_teleop_ticks(tele, [InputState(axes={'rt': 1.0})] * 200)
     assert arm.get_pose()['claw'] == 120
 
@@ -151,31 +151,31 @@ def test_teleop_record_waypoint_replay_exit():
     arm, clock = make_arm()
     out = tempfile.mkdtemp()
     tele = Teleop(arm, out_dir=out, clock=clock)
-    tele.step(InputState(pressed={'dup'}), 0.05)
-    tele.step(InputState(pressed={'ddown'}), 0.05)              # waypoint
-    tele.step(InputState(pressed={'dright'}), 0.05)             # start recording
+    tele.step(InputState(pressed={'square'}), 0.05)
+    tele.step(InputState(pressed={'cross'}), 0.05)              # waypoint
+    tele.step(InputState(pressed={'circle'}), 0.05)             # start recording
     for _ in range(10):
         clock.t += 0.05
         tele.step(InputState(axes={'lx': 1.0}), 0.05)
-    tele.step(InputState(pressed={'dright'}), 0.05)             # stop + save
+    tele.step(InputState(pressed={'circle'}), 0.05)             # stop + save
     assert tele.last_saved and os.path.exists(tele.last_saved)
     rec = load_recording(tele.last_saved, JOINT_NAMES)
     assert len(rec.samples) >= 10 and len(rec.waypoints) == 1
     arm.move_to({'shoulder_turn': 60}, 0.5)
     tele.step(InputState(pressed={'start'}), 0.05)              # replay last
     assert arm.get_pose()['shoulder_turn'] > 60
-    assert tele.step(InputState(pressed={'dleft'}), 0.05) is True    # first press only arms
-    assert tele.step(InputState(pressed={'dleft'}), 0.05) is False   # second quits
+    assert tele.step(InputState(pressed={'triangle'}), 0.05) is True    # first press only arms
+    assert tele.step(InputState(pressed={'triangle'}), 0.05) is False   # second quits
     assert not arm.awake
 
 
 def test_exit_needs_double_press_within_window():
     arm, clock = make_arm()
     tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock, exit_window=3.0)
-    tele.step(InputState(pressed={'dup'}), 0.05)
-    assert tele.step(InputState(pressed={'dleft'}), 0.05) is True
+    tele.step(InputState(pressed={'square'}), 0.05)
+    assert tele.step(InputState(pressed={'triangle'}), 0.05) is True
     clock.t += 10
-    assert tele.step(InputState(pressed={'dleft'}), 0.05) is True    # too late: re-armed
+    assert tele.step(InputState(pressed={'triangle'}), 0.05) is True    # too late: re-armed
     assert arm.awake
 
 
@@ -203,12 +203,12 @@ def test_teleop_saves_frames_from_all_cameras():
     out = tempfile.mkdtemp()
     cams = {'csi': FakeCamera('csi'), 'usb': FakeCamera('usb')}
     tele = Teleop(arm, out_dir=out, clock=clock, cameras=cams, frame_every=4)
-    tele.step(InputState(pressed={'dup'}), 0.05)
-    tele.step(InputState(pressed={'dright'}), 0.05)             # start recording
+    tele.step(InputState(pressed={'square'}), 0.05)
+    tele.step(InputState(pressed={'circle'}), 0.05)             # start recording
     for _ in range(12):
         clock.t += 0.05
         tele.step(InputState(axes={'lx': 1.0}), 0.05)
-    tele.step(InputState(pressed={'dright'}), 0.05)             # stop + save
+    tele.step(InputState(pressed={'circle'}), 0.05)             # stop + save
     rec = load_recording(tele.last_saved, JOINT_NAMES)
     by_cam = {}
     for t, path, cam in rec.frames:
