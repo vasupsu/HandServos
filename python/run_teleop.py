@@ -8,11 +8,11 @@
     python run_teleop.py --replay FILE      # file used by the replay button (start)
 
 Controls (edit CONTROLS in teleop.py):
-    d-pad up       wake the arm          d-pad left x2   sleep and quit
-    d-pad right    start/stop recording  d-pad down      save waypoint
-    start          replay (last recording, or --replay FILE)
-    left stick     shoulder turn / lift  right stick     wrist turn / elbow lift
-    L1 / R1        wrist lift            LT / RT         claw open / close
+    Y (square)       wake the arm          X (triangle) twice: sleep and quit
+    B (circle)    start/stop recording  A (cross): waypoint
+    start (start): replay (last recording, or --replay FILE)
+    left stick     shoulder turn / lift  right stick     wrist turn / wrist lift
+    L1 (lb) / R1 (rb): elbow lift            LT (lt) / RT (rt): claw open / close
 """
 import argparse
 import sys
@@ -95,8 +95,8 @@ def main(argv=None):
                 return 0
             adapter = ApproxengInput(joystick, CONTROLS['axes'], CONTROLS['held'],
                                      CONTROLS['actions'])
-            print('d-pad up: wake | d-pad left twice: sleep and quit | '
-                  'd-pad right: record | d-pad down: waypoint | start: replay')
+            print('Y (square): wake | X (triangle) twice: sleep and quit | '
+                  'B (circle): record | A (cross): waypoint | start: replay')
             last = time.monotonic()
             while joystick.connected:
                 tick = time.monotonic()

@@ -1,0 +1,54 @@
+axes:
+  dx:
+    code: 16
+    invert: false
+    max_value: 1
+    min_value: -1
+  dy:
+    code: 17
+    invert: false
+    max_value: 1
+    min_value: -1
+  lt:
+    code: 10
+    invert: false
+    max_value: 1023
+    min_value: 0
+  lx:
+    code: 0
+    invert: false
+    max_value: 65535
+    min_value: 0
+  ly:
+    code: 1
+    invert: false
+    max_value: 65535
+    min_value: 0
+  rt:
+    code: 9
+    invert: false
+    max_value: 1023
+    min_value: 0
+  rx:
+    code: 2
+    invert: false
+    max_value: 65535
+    min_value: 0
+  ry:
+    code: 5
+    invert: false
+    max_value: 62708
+    min_value: 0
+buttons:
+  cross: 304      # A (south)
+  circle: 305     # B (east)
+  square: 308     # X (west)
+  triangle: 307   # Y (north)
+  l1: 310         # LB
+  r1: 311         # RB
+  start: 315      # Menu
+  select: 158     # View / Back
+  home: 172       # Luna button
+name: Luna Gamepad
+product: 1049
+vendor: 369

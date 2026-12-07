@@ -20,25 +20,25 @@ from recorder import Recorder, load_recording
 CONTROLS = {
     # analog axes -> (joint, sign): angle velocity = sign * value * joint.teleop_speed
     'axes': {
-        'lx': ('shoulder_turn', +1),
+        'lx': ('shoulder_turn', -1),
         'ly': ('shoulder_lift', +1),
-        'ry': ('elbow_lift', -1),
+        'ry': ('wrist_lift', +1),
         'rx': ('wrist_turn', +1),
         'rt': ('claw', +1),     # close
         'lt': ('claw', -1),     # open
     },
     # buttons held down -> (joint, sign), moves at full teleop_speed
     'held': {
-        'r1': ('wrist_lift', -1),   # up
-        'l1': ('wrist_lift', +1),   # down
+        'r1': ('elbow_lift', -1),   # up
+        'l1': ('elbow_lift', +1),   # down
     },
     # buttons pressed once -> action. (Same d-pad names as the original script:
     # dup=wake, dleft=exit, dright=record, ddown=waypoint.)
     'actions': {
-        'dup': 'wake',
-        'dleft': 'exit',
-        'dright': 'record',
-        'ddown': 'waypoint',
+        'square': 'wake',
+        'triangle': 'exit',
+        'circle': 'record',
+        'cross': 'waypoint',
         'start': 'replay',
     },
 }
