@@ -22,15 +22,17 @@ CONTROLS = {
     'axes': {
         'lx': ('shoulder_turn', -1),
         'ly': ('shoulder_lift', +1),
-        'ry': ('wrist_lift', +1),
-        'rx': ('wrist_turn', +1),
+        'ry': ('elbow_lift', -1),
+        #'rx': ('wrist_turn', +1),
         'rt': ('claw', +1),     # close
         'lt': ('claw', -1),     # open
     },
     # buttons held down -> (joint, sign), moves at full teleop_speed
     'held': {
-        'r1': ('elbow_lift', -1),   # up
-        'l1': ('elbow_lift', +1),   # down
+        'ddown': ('wrist_lift', +1),
+        'dup': ('wrist_lift', -1),
+        'dleft': ('wrist_turn', -1),
+        'dright': ('wrist_turn', +1),
     },
     # buttons pressed once -> action (Luna: square=Y, triangle=X, circle=B, cross=A).
     'actions': {
