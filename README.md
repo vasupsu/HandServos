@@ -85,8 +85,9 @@ python run_teleop.py --pca9685-address 0x41   # board at a different address
 | Input | Action |
 |---|---|
 | Left stick left/right, up/down | shoulder turn, shoulder lift |
-| Right stick left/right, up/down | wrist turn, wrist lift |
-| L1 (LB) / R1 (RB) | elbow lift down / up |
+| Right stick up/down | elbow lift |
+| D-pad up / down | wrist lift up / down |
+| D-pad left / right | wrist turn left / right |
 | LT / RT | claw open / close |
 | Y (square) | wake |
 | B (circle) | start / stop recording |

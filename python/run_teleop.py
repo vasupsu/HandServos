@@ -11,8 +11,9 @@ Controls (edit CONTROLS in teleop.py):
     Y (square)       wake the arm          X (triangle) twice: sleep and quit
     B (circle)    start/stop recording  A (cross): waypoint
     start (start): replay (last recording, or --replay FILE)
-    left stick     shoulder turn / lift  right stick     wrist turn / wrist lift
-    L1 (lb) / R1 (rb): elbow lift            LT (lt) / RT (rt): claw open / close
+    left stick     shoulder turn / lift  right stick     elbow lift
+    d-pad up/down  wrist lift            d-pad left/right  wrist turn
+    LT / RT        claw open / close
 """
 import argparse
 import sys

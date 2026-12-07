@@ -116,14 +116,14 @@ def test_teleop_mapping_simultaneous_and_directions():
     tele.step(InputState(pressed={'square'}), 0.05)       # wake
     assert arm.awake
     before = arm.get_pose()
-    # push left stick right+up, right stick up, hold R1, pull right trigger, for 1 s
-    state = InputState(axes={'lx': 1.0, 'ly': -1.0, 'ry': -1.0, 'rt': 1.0}, held={'r1'})
+    # push left stick right+up, right stick up, hold d-pad up, pull right trigger, for 1 s
+    state = InputState(axes={'lx': 1.0, 'ly': -1.0, 'ry': -1.0, 'rt': 1.0}, held={'dup'})
     run_teleop_ticks(tele, [state] * 20)
     after = arm.get_pose()
     assert after['shoulder_turn'] < before['shoulder_turn']     # lx +1, sign -1 -> -angle
     assert after['shoulder_lift'] < before['shoulder_lift']     # ly -1 -> -angle
-    assert after['wrist_lift'] < before['wrist_lift']           # ry -1, sign +1 -> -angle
-    assert after['elbow_lift'] < before['elbow_lift']           # R1 = up = -angle
+    assert after['elbow_lift'] > before['elbow_lift']           # ry -1, sign -1 -> +angle
+    assert after['wrist_lift'] < before['wrist_lift']           # d-pad up = -angle
     assert after['claw'] > before['claw']                       # RT closes
     assert after['wrist_turn'] == before['wrist_turn']          # untouched joint
 
