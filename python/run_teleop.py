@@ -44,6 +44,7 @@ def parse_args(argv):
     p.add_argument('--rate', type=float, default=20.0, help='control loop Hz')
     p.add_argument('--deadzone', type=float, default=0.15)
     p.add_argument('--test-pad', action='store_true')
+    p.add_argument('--pca9685-address', type=lambda x: int(x, 16), required=True, help='I2C address of the PCA9685')
     return p.parse_args(argv)
 
 
@@ -64,7 +65,8 @@ def main(argv=None):
     args = parse_args(argv)
     from approxeng.input.selectbinder import ControllerResource
 
-    backend = SimBackend() if args.sim else PCA9685Backend()
+    print(f'Using PCA9685 address {args.pca9685_address}')
+    backend = SimBackend() if args.sim else PCA9685Backend(address=args.pca9685_address)
     arm = Arm(backend)
     cameras = {}
     if args.cameras:

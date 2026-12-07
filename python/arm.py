@@ -95,6 +95,9 @@ class PCA9685Backend:
             print(f'I2C devices found: {[hex(d) for d in i2c.scan()]}')
         finally:
             i2c.unlock()
+        available_addresses = [d for d in i2c.scan()]
+        if address not in available_addresses:
+            raise ValueError(f'PCA9685 address {address} not found in {available_addresses}')
         self._pca = PCA9685(i2c, address=address)
         self._pca.frequency = frequency
         self._servos = {
