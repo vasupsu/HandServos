@@ -282,6 +282,14 @@ def test_gst_camera_background_reader_rotate_and_release():
         assert 'Unable to open' in str(e)
 
 
+def test_pca9685_address_option():
+    from run_teleop import parse_args
+    assert parse_args([]).pca9685_address == 0x43                     # default, not required
+    assert parse_args(['--pca9685-address', '0x41']).pca9685_address == 0x41
+    assert parse_args(['--pca9685-address', '41']).pca9685_address == 0x41   # always hex
+    assert parse_args(['--sim', '--test-pad']).pca9685_address == 0x43
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_')]
     for t in tests:

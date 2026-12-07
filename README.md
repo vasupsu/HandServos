@@ -4,7 +4,7 @@ Arm control with a PCA9685 servo board (I2C bus 0) and a USB gamepad.
 
 <img src="docs/arm_setup.jpg" alt="Arm setup: 6-DOF MG996R arm with a CSI camera on the wrist" width="320">
 
-*The setup: ROT3U 6-DOF aluminium arm with MG996R servos, driven by a PCA9685 from a Jetson Orin Nano, with a CSI camera mounted on the wrist.*
+*The setup: ROT3U 6-DOF aluminium arm with MG996R servos, driven by a PCA9685 from a Jetson Orin Nano, with a CSI camera on the wrist, a USB camera on a boom arm overhead, and a paper-covered box as the work surface.*
 
 ## Installation
 
@@ -70,6 +70,18 @@ python camera_test.py               # grab a frame from each camera
 python tests/test_core.py           # hardware-free tests
 ```
 
+`--pca9685-address HEX` sets the I2C address of the PCA9685 servo board. It is in hex
+(`0x43` and `43` both mean hex 43) and defaults to `0x43`, the address used throughout
+this repo, so you only need it if your board is set to a different address. It is
+ignored with `--sim` and `--test-pad`. To find your board's address, run
+`sudo i2cdetect -y -r 0` (I2C bus 0) or look at the "I2C devices found" line printed at
+startup. If the address is not on the bus, the script stops with
+`PCA9685 address 0x.. not found; I2C devices found: [...]`.
+
+```bash
+python run_teleop.py --pca9685-address 0x41   # board at a different address
+```
+
 | Input | Action |
 |---|---|
 | Left stick left/right, up/down | shoulder turn, shoulder lift |
@@ -115,7 +127,7 @@ python camera_test.py --usb-rotate 90              # rotate the USB image (0/90/
 python camera_test.py --usb-mjpg                   # ask the USB camera for MJPEG
 python camera_test.py --csi-exposure-comp 1        # brighten the CSI image (-2..2)
 
-python run_teleop.py --cameras csi usb             # save frames from both while recording
+python run_teleop.py --cameras csi usb  # save frames from both while recording
 python run_teleop.py --cameras usb --frame-every 2 # USB only, a frame every 2 ticks (10 Hz)
 ```
 

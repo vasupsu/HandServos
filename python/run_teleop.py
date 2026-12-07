@@ -1,6 +1,7 @@
 """Gamepad teleop for the 6-DOF arm (refactored version of servoPlay_HandServos.py).
 
-    python run_teleop.py                    # real arm
+    python run_teleop.py                    # real arm (PCA9685 at I2C address 0x43)
+    python run_teleop.py --pca9685-address 0x41   # board at a different I2C address (hex)
     python run_teleop.py --sim              # fake servos, real gamepad (check the mapping)
     python run_teleop.py --test-pad         # print what your gamepad reports
     python run_teleop.py --cameras csi usb  # also save frames from both cameras while recording
@@ -44,7 +45,9 @@ def parse_args(argv):
     p.add_argument('--rate', type=float, default=20.0, help='control loop Hz')
     p.add_argument('--deadzone', type=float, default=0.15)
     p.add_argument('--test-pad', action='store_true')
-    p.add_argument('--pca9685-address', type=lambda x: int(x, 16), required=True, help='I2C address of the PCA9685')
+    p.add_argument('--pca9685-address', type=lambda x: int(x, 16), default=0x43, metavar='HEX',
+                   help='I2C address of the PCA9685 in hex, e.g. 0x43 or 43 (default: 0x43; '
+                        'not used with --sim or --test-pad)')
     return p.parse_args(argv)
 
 
@@ -65,8 +68,11 @@ def main(argv=None):
     args = parse_args(argv)
     from approxeng.input.selectbinder import ControllerResource
 
-    print(f'Using PCA9685 address {args.pca9685_address}')
-    backend = SimBackend() if args.sim else PCA9685Backend(address=args.pca9685_address)
+    if args.sim:
+        backend = SimBackend()
+    else:
+        print(f'Using PCA9685 address {args.pca9685_address:#04x}')
+        backend = PCA9685Backend(address=args.pca9685_address)
     arm = Arm(backend)
     cameras = {}
     if args.cameras:
