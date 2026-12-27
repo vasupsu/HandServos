@@ -91,11 +91,14 @@ class PCA9685Backend:
         i2c = busio.I2C(board.SCL_1, board.SDA_1)
         while not i2c.try_lock():
             pass
+        available_addresses = []
         try:
-            print(f'I2C devices found: {[hex(d) for d in i2c.scan()]}')
+            # Scan once, while holding the lock, and reuse the result (a second
+            # scan outside the lock can miss devices).
+            available_addresses = list(i2c.scan())
         finally:
             i2c.unlock()
-        available_addresses = [d for d in i2c.scan()]
+        print(f'I2C devices found: {[hex(d) for d in available_addresses]}')
         if address not in available_addresses:
             raise ValueError(f'PCA9685 address {address:#04x} not found; I2C devices found: '
                              f'{[hex(a) for a in available_addresses]}')
