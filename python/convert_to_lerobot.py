@@ -90,11 +90,21 @@ def load_image(path, size):
 
 
 def import_lerobot_dataset():
-    try:
-        from lerobot.datasets.lerobot_dataset import LeRobotDataset
-    except ImportError:
-        from lerobot.common.datasets.lerobot_dataset import LeRobotDataset
-    return LeRobotDataset
+    """Import LeRobotDataset from the new or the old module path.
+
+    If both fail, report BOTH errors: the first is usually the real one (for
+    example a missing dependency), the second only says the old layout is absent.
+    """
+    errors = []
+    for module in ('lerobot.datasets.lerobot_dataset',
+                   'lerobot.common.datasets.lerobot_dataset'):
+        try:
+            return __import__(module, fromlist=['LeRobotDataset']).LeRobotDataset
+        except ImportError as e:
+            errors.append(f'{module}: {type(e).__name__}: {e}')
+    raise ImportError('Could not import LeRobotDataset.\n  ' + '\n  '.join(errors) +
+                      '\nCheck `pip show lerobot` and that this is the environment '
+                      'where LeRobot is installed.')
 
 
 def parse_size(text):

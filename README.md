@@ -9,6 +9,7 @@ Arm control with a PCA9685 servo board (I2C bus 0) and a USB gamepad.
 ## Demo Videos
 
 1. [Demo 1: arm record-replay](https://www.youtube.com/watch?v=uXD4dYM0NsQ)
+2. [Demo 2: record 50 demos for training](https://youtu.be/8JnbURMx71M)
 
 ## Installation
 
@@ -106,6 +107,19 @@ Limits and speeds are in `arm.py`. The arm is assumed to start at the rest pose
 Recordings are saved to `recordings/` as JSON with timestamped poses (20 Hz),
 waypoints and optional camera frames. Old files from `servoPlay_HandServos.py`
 still load. The original script is unchanged.
+
+## Demo video of the training data
+
+`make_demo_video.py` builds a video from the saved frames, with the CSI (wrist) and USB
+(overhead) images side by side, a demo counter and a clock. Episodes are picked evenly
+across the folder, aiming for about 2.5 minutes:
+
+```bash
+cd python
+python make_demo_video.py ../recordings_1227_0413 --out how_data_was_made.mp4
+python make_demo_video.py ../recordings_1227_0413 --episodes 3 20 41   # choose demos
+python make_demo_video.py ../recordings_1227_0413 --speed 2            # 2x speed, more demos
+```
 
 ## Training data
 

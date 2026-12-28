@@ -343,3 +343,10 @@ def test_convert_alignment_and_missing_camera():
     assert paths['usb'][0] == paths['usb'][1] == paths['usb'][3] == 'f/000001.jpg'
     assert paths['usb'][4] == 'f/000005.jpg'       # newest frame at or before the step
     assert build_episode(r.rec, 20.0, ['csi']) is None
+
+
+def test_demo_video_episode_choice():
+    from make_demo_video import choose_episodes
+    assert choose_episodes([75.0] * 50, 150) == [0, 25]            # spread across the folder
+    assert choose_episodes([75.0] * 1, 150) == [0]
+    assert choose_episodes([75.0] * 50, 150, explicit=[3, 7]) == [3, 7]
