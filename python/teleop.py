@@ -11,7 +11,7 @@ import os
 import time
 from dataclasses import dataclass, field
 
-from arm import JOINT_NAMES
+from arm import JOINT_NAMES, REST_POSE
 from player import replay
 from recorder import Recorder, load_recording
 
@@ -102,7 +102,7 @@ def apply_deadzone(v, dz):
 class Teleop:
     def __init__(self, arm, controls=CONTROLS, deadzone=0.15, out_dir='recordings',
                  rate_hz=20.0, cameras=None, frame_every=4, replay_path=None,
-                 clock=time.monotonic, exit_window=3.0):
+                 clock=time.monotonic, exit_window=3.0, manual_setup=False):
         self.arm = arm
         self.controls = controls
         self.deadzone = deadzone
@@ -118,6 +118,24 @@ class Teleop:
         self._stamp = None
         self._exit_armed_at = None
         self._samples_seen = 0
+        # Manual setup: before the wake action, the same sticks/buttons jog the
+        # joints so you can place the arm first. The wake action then runs the
+        # normal wake sequence from wherever you left it.
+        self.setup_mode = False
+        if manual_setup:
+            self.begin_manual_setup()
+
+    def begin_manual_setup(self):
+        """Assume the arm is at rest, without commanding it, and accept jogging.
+
+        Nothing is sent to the servos until you move a stick, and then only the
+        joints you move are written (so there is no jump to the rest pose).
+        """
+        if self.arm.get_pose_or_none() is None:
+            self.arm.assume_pose(REST_POSE)
+        self.setup_mode = True
+        print('Manual setup: nothing is commanded yet. Jog joints into position, '
+              'then press the wake button (Y) to run the wake sequence from there')
 
     # ---- one control tick -------------------------------------------------
     def step(self, inp, dt):
@@ -133,8 +151,9 @@ class Teleop:
                 self._do_action(action)
         if not keep_going:
             return False
-        if self.arm.awake:
+        if self.arm.awake or self.setup_mode:
             self._drive(inp, dt)
+        if self.arm.awake:
             if self.recorder.recording:
                 self._record_tick(now)
         return True
@@ -169,6 +188,7 @@ class Teleop:
 
     def _do_action(self, action):
         if action == 'wake':
+            self.setup_mode = False
             self.arm.wake()
         elif action == 'record':
             self._toggle_record()

@@ -41,6 +41,10 @@ def parse_args(argv):
     p.add_argument('--csi-sensor', type=int, default=0)
     p.add_argument('--frame-every', type=int, default=4,
                    help='save camera frames every N control ticks (20 Hz / N)')
+    p.add_argument('--manual-setup', action='store_true',
+                   help='before waking, jog the joints with the gamepad (nothing is commanded '
+                        'until you move one); press the wake button to run the wake '
+                        'sequence from that position')
     p.add_argument('--replay', metavar='FILE', help='recording to replay with the replay button')
     p.add_argument('--out-dir', default='recordings')
     p.add_argument('--rate', type=float, default=20.0, help='control loop Hz')
@@ -85,7 +89,8 @@ def main(argv=None):
                     'mjpg': args.usb_mjpg})
     teleop = Teleop(arm, CONTROLS, deadzone=args.deadzone, out_dir=args.out_dir,
                     rate_hz=args.rate, cameras=cameras, replay_path=args.replay,
-                    frame_every=args.frame_every)
+                    frame_every=args.frame_every,
+                    manual_setup=args.manual_setup)
 
     period = 1.0 / args.rate
     gamepad_lost = False

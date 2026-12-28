@@ -145,6 +145,17 @@ class Arm:
         self._pose = {}
         self.set_pose(pose)
 
+    def assume_pose(self, pose):
+        """Declare where the arm is WITHOUT sending anything to the servos."""
+        missing = set(self.joints) - set(pose)
+        if missing:
+            raise ValueError(f'assumed pose missing joints: {sorted(missing)}')
+        self._pose = {n: float(a) for n, a in pose.items()}
+
+    def get_pose_or_none(self):
+        """The commanded pose, or None if nothing has been written yet."""
+        return None if self._pose is None else dict(self._pose)
+
     def set_pose(self, pose):
         """Write (clamped) angles for the joints named in `pose`.
 

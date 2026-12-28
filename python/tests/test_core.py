@@ -296,3 +296,30 @@ if __name__ == '__main__':
         t()
         print(f'ok  {t.__name__}')
     print(f'{len(tests)} passed')
+
+
+def test_manual_setup_jogs_before_wake_then_wakes_from_there():
+    arm, clock = make_arm()
+    tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock, manual_setup=True)
+    assert not arm.awake and arm.get_pose()['shoulder_turn'] == REST_POSE['shoulder_turn']
+    assert arm.backend.writes == 0                              # no rest jump at startup
+    before = arm.get_pose()['shoulder_turn']
+    for _ in range(10):
+        tele.step(InputState(axes={'lx': 1.0}), 0.05)           # jog while asleep
+    assert arm.get_pose()['shoulder_turn'] < before             # lx sign is -1
+    assert set(arm.backend.angles) == {'shoulder_turn'}         # only the jogged joint written
+    assert not arm.awake
+    tele.step(InputState(pressed={'circle'}), 0.05)             # record needs wake
+    assert not tele.recorder.recording
+    tele.step(InputState(pressed={'square'}), 0.05)             # wake
+    assert arm.awake and not tele.setup_mode
+    ref, _ = make_arm()
+    ref.wake()                                                  # wake from the rest pose
+    assert arm.get_pose() == ref.get_pose()                     # same end pose
+
+
+def test_no_jogging_before_wake_without_manual_setup():
+    arm, clock = make_arm()
+    tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock)
+    tele.step(InputState(axes={'lx': 1.0}), 0.05)
+    assert arm.get_pose_or_none() is None
