@@ -323,3 +323,23 @@ def test_no_jogging_before_wake_without_manual_setup():
     tele = Teleop(arm, out_dir=tempfile.mkdtemp(), clock=clock)
     tele.step(InputState(axes={'lx': 1.0}), 0.05)
     assert arm.get_pose_or_none() is None
+
+
+def test_convert_alignment_and_missing_camera():
+    from convert_to_lerobot import build_episode
+    from recorder import Recorder
+    r = Recorder(JOINT_NAMES, 20.0)
+    r.start(0.0)
+    for k in range(40):
+        pose = dict(REST_POSE)
+        pose['shoulder_turn'] = 90 + k
+        t = r.add_sample(pose, k * 0.05)
+        if k % 4 == 1:
+            r.add_frame(t, f'f/{k:06d}.jpg', 'usb')
+    times, states, actions, paths = build_episode(r.rec, 20.0, ['usb'])
+    assert times[0] == 0.0 and len(states) == len(actions) == len(paths['usb'])
+    assert states[0][1] == 91                      # first step is at the first frame (k=1)
+    assert actions[0] == states[1] and actions[-1] == states[-1]
+    assert paths['usb'][0] == paths['usb'][1] == paths['usb'][3] == 'f/000001.jpg'
+    assert paths['usb'][4] == 'f/000005.jpg'       # newest frame at or before the step
+    assert build_episode(r.rec, 20.0, ['csi']) is None

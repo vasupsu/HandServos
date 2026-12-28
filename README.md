@@ -107,6 +107,19 @@ Recordings are saved to `recordings/` as JSON with timestamped poses (20 Hz),
 waypoints and optional camera frames. Old files from `servoPlay_HandServos.py`
 still load. The original script is unchanged.
 
+## Training data
+
+`convert_to_lerobot.py` turns recordings made with `--cameras` into a
+[LeRobot](https://github.com/huggingface/lerobot) dataset (state = commanded joint angles,
+action = next step's angles, plus resized camera frames):
+
+```bash
+cd python
+python convert_to_lerobot.py ../recordings --dry-run        # check the data, write nothing
+python convert_to_lerobot.py ../recordings --task "pick up the cloth" \
+    --repo-id local/arm_demos --out-dir ./lerobot_data
+```
+
 ## Cameras
 
 Two cameras are supported through GStreamer (`camera.py`):
