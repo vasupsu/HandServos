@@ -27,7 +27,7 @@ class JointSpec:
 JOINTS = [
     JointSpec('claw',          0,  15, 120),
     JointSpec('shoulder_turn', 1,  50, 150),
-    JointSpec('shoulder_lift', 2,  10, 120),
+    JointSpec('shoulder_lift', 2,  10, 150),
     JointSpec('elbow_lift',    3,  45, 135),
     JointSpec('wrist_lift',    4,   0,  90),
     JointSpec('wrist_turn',    5,   0, 150),

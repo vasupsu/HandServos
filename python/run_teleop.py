@@ -88,6 +88,7 @@ def main(argv=None):
                     frame_every=args.frame_every)
 
     period = 1.0 / args.rate
+    gamepad_lost = False
     try:
         with ControllerResource() as joystick:
             print(f'Found gamepad {type(joystick).__name__}')
@@ -99,20 +100,30 @@ def main(argv=None):
             print('Y (square): wake | X (triangle) twice: sleep and quit | '
                   'B (circle): record | A (cross): waypoint | start: replay')
             last = time.monotonic()
+            gamepad_lost = True            # until the loop ends by a normal exit
             while joystick.connected:
                 tick = time.monotonic()
                 dt = min(tick - last, 0.1)    # a long blocking move must not cause a jump
                 last = tick
                 if not teleop.step(adapter.read(), dt):
+                    gamepad_lost = False
                     break
                 time.sleep(max(0.0, period - (time.monotonic() - tick)))
             print('Done' if joystick.connected else 'Connection to gamepad lost')
     except IOError:
-        print('Unable to find any gamepad')
-        return 1
+        print('Gamepad lost' if gamepad_lost else 'Unable to find any gamepad')
+        if not gamepad_lost:
+            return 1
     except KeyboardInterrupt:
+        gamepad_lost = False
         print('Interrupted (arm left where it is)')
     finally:
+        if gamepad_lost and arm.awake:
+            print('Gamepad lost: moving arm to sleep pose')
+            try:
+                arm.sleep_pose()
+            except Exception as e:          # never let this hide the shutdown below
+                print(f'Could not move arm to sleep pose: {e}')
         teleop.shutdown()
     return 0
 
