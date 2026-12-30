@@ -16,6 +16,7 @@ recorded (run_teleop.py --cameras ...). --dry-run checks the data and prints
 statistics without needing LeRobot installed.
 
 --trim-idle SECONDS shortens stretches where the arm stands still (see --still-speed).
+--max-claw-moves N / --max-duration SECONDS / --exclude TEXT leave out retries and slow demos.
 """
 import argparse
 import bisect
@@ -67,6 +68,39 @@ def trim_still_indices(states, fps, keep_seconds, speed=3.0, window=0.5):
                        for m in range(keep_n))
         i = j
     return out
+
+
+def count_claw_moves(rec, speed=20.0, gap=1.0):
+    """Number of bursts of fast claw motion (deg/s above `speed`, bursts > `gap` s apart).
+
+    A clean pick-and-place has 2: close on the cube, open over the dish.  More means
+    the claw was reopened or regrasped, i.e. a retry.
+    """
+    if 'claw' not in rec.joints or len(rec.samples) < 2:
+        return 0
+    c = rec.joints.index('claw') + 1
+    count, last = 0, -1e9
+    for a, b in zip(rec.samples, rec.samples[1:]):
+        dt = max(b[0] - a[0], 1e-6)
+        if abs(b[c] - a[c]) / dt > speed:
+            if a[0] - last > gap:
+                count += 1
+            last = a[0]
+    return count
+
+
+def reject_reason(rec, name, max_duration=None, max_claw_moves=None, exclude=()):
+    """Why a recording should be left out of the dataset, or None to keep it."""
+    for pat in exclude:
+        if pat in name:
+            return f'excluded by name ({pat})'
+    if max_duration and rec.samples and rec.samples[-1][0] > max_duration:
+        return f'{rec.samples[-1][0]:.0f} s is longer than {max_duration:g} s'
+    if max_claw_moves is not None:
+        n = count_claw_moves(rec)
+        if n > max_claw_moves:
+            return f'{n} claw moves (more than {max_claw_moves}: a retry?)'
+    return None
 
 
 def build_episode(rec, fps, cameras=None, trim_idle=None, still_speed=3.0):
@@ -177,6 +211,13 @@ def parse_args(argv):
                         'closing the claw) is less ambiguous.  Default: keep everything')
     p.add_argument('--still-speed', type=float, default=3.0, metavar='DEG_PER_S',
                    help='the arm counts as still below this speed (default 3)')
+    p.add_argument('--max-claw-moves', type=int, default=None, metavar='N',
+                   help='leave out demos with more than N claw open/close moves; a clean '
+                        'pick-and-place has 2, so 2 drops the retries')
+    p.add_argument('--max-duration', type=float, default=None, metavar='SECONDS',
+                   help='leave out demos longer than this')
+    p.add_argument('--exclude', nargs='+', default=[], metavar='TEXT',
+                   help='leave out recordings whose file name contains any of these')
     p.add_argument('--dry-run', action='store_true',
                    help='only check and print statistics; write nothing')
     return p.parse_args(argv)
@@ -189,6 +230,20 @@ def main(argv=None):
         print(f'No rec_*.json files in {args.folder}')
         return 1
     recs = [(f, load_recording(f, JOINT_NAMES)) for f in files]
+    if args.max_claw_moves is not None or args.max_duration or args.exclude:
+        kept = []
+        for f, rec in recs:
+            why = reject_reason(rec, os.path.basename(f), args.max_duration,
+                                args.max_claw_moves, args.exclude)
+            if why:
+                print(f'  leaving out {os.path.basename(f)}: {why}')
+            else:
+                kept.append((f, rec))
+        print(f'kept {len(kept)} of {len(recs)} recordings')
+        recs = kept
+        if not recs:
+            print('Nothing left to convert')
+            return 1
     fps = args.fps or recs[0][1].rate_hz
     cameras = args.cameras
     if cameras is None:

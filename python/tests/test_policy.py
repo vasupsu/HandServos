@@ -85,3 +85,29 @@ def test_trim_still_keeps_motion_and_shortens_pauses():
     jump = max(abs(b - a) for s0, s1 in zip(cut[1], cut[1][1:]) for a, b in zip(s0, s1))
     assert jump <= 2.5                                            # no teleporting at the seams
     assert trim_still_indices(full[1], 20.0, 0.5) == trim_still_indices(full[1], 20.0, 0.5)
+
+
+def test_retry_demos_are_left_out():
+    from convert_to_lerobot import count_claw_moves, reject_reason
+    from recorder import Recorder
+    from arm import REST_POSE
+
+    def demo(claw_changes, seconds=20):
+        r = Recorder(JOINT_NAMES, 20.0)
+        r.start(0.0)
+        claw = 70
+        for k in range(int(seconds * 20)):
+            if k // 20 in claw_changes and k % 20 < 5:       # a 1 s ramp of 50 deg
+                claw += 10 if claw_changes[k // 20] == 'close' else -10
+            pose = dict(REST_POSE)
+            pose['claw'] = claw
+            r.add_sample(pose, k * 0.05)
+        return r.rec
+
+    clean = demo({5: 'close', 12: 'open'})
+    retry = demo({5: 'close', 8: 'open', 11: 'close', 16: 'open'})
+    assert count_claw_moves(clean) == 2 and count_claw_moves(retry) == 4
+    assert reject_reason(clean, 'rec_a.json', None, 2) is None
+    assert 'retry' in reject_reason(retry, 'rec_b.json', None, 2)
+    assert reject_reason(clean, 'rec_c.json', 10.0) is not None          # too long
+    assert reject_reason(clean, 'rec_20261227_185650.json', None, None, ['185650'])
