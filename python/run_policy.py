@@ -102,6 +102,12 @@ def run(args, arm, cameras, stopper=None, clock=time.monotonic, sleep=time.sleep
 
     period = 1.0 / args.rate
     max_step = args.max_step_deg
+    min_move = getattr(args, 'min_move_deg', 0.0)
+    # `desired` is where the policy wants each joint (what it is told the arm's pose is).
+    # With min_move > 0 a servo is only written once desired is min_move degrees away
+    # from what it was last told, so slow creeping adds up to a move the servo can act on
+    # instead of a stream of commands too small to overcome friction / load.
+    desired = arm.get_pose()
     t_start = clock()
     ticks = 0
     while clock() - t_start < args.max_seconds:
@@ -115,7 +121,7 @@ def run(args, arm, cameras, stopper=None, clock=time.monotonic, sleep=time.sleep
             if f is None:
                 raise RuntimeError(f'camera {c} has produced no frame')
             frames[c] = f
-        state = [arm.get_pose()[n] for n in JOINT_NAMES]
+        state = [desired[n] for n in JOINT_NAMES]
         actions, latency = request_actions(args.server, state, frames, size)
         last = actions[-1]
         reach = max(abs(a - s) for a, s in zip(last, state))     # how far it plans to go
@@ -129,10 +135,14 @@ def run(args, arm, cameras, stopper=None, clock=time.monotonic, sleep=time.sleep
                 if why:
                     return 'stop: ' + why
             target = dict(zip(JOINT_NAMES, a))
-            pose, limited = limit_step(arm.get_pose(), target, max_step)
+            desired, limited = limit_step(desired, target, max_step)
+            desired = {n: arm.clamp(n, v) for n, v in desired.items()}
             if limited and args.verbose:
                 print('  step limited')
-            arm.set_pose(pose)
+            written = arm.get_pose()
+            out = {n: v for n, v in desired.items() if abs(v - written[n]) >= min_move}
+            if out:
+                arm.set_pose(out)
             ticks += 1
             sleep(max(0.0, period - (clock() - tick)))
     return 'done'
@@ -155,6 +165,10 @@ def parse_args(argv):
                    help='stop after this long (the demos took about 75 s)')
     p.add_argument('--max-step-deg', type=float, default=5.0,
                    help='largest change of any joint per tick (teleop at full stick: 2.25)')
+    p.add_argument('--min-move-deg', type=float, default=1.5, metavar='DEG',
+                   help='only move a servo once the policy wants it at least this far from '
+                        'where it was last sent (tiny commands do not move a loaded servo); '
+                        '0 = send every tick.  Default 1.5')
     p.add_argument('--gamepad-stop', action='store_true',
                    help='gamepad disconnect or X (triangle) stops the run and sleeps the arm')
     p.add_argument('--no-sleep-at-end', action='store_true',
