@@ -52,7 +52,7 @@ class DummyPolicy:
 class ACTRunner:
     """Loads a LeRobot checkpoint folder (the `pretrained_model` directory)."""
 
-    def __init__(self, checkpoint, device=None):
+    def __init__(self, checkpoint, device=None, n_action_steps=None):
         import torch
         self.torch = torch
         if device is None:
@@ -78,6 +78,10 @@ class ACTRunner:
             self.pre, self.post = make_pre_post_processors(
                 self.policy.config, pretrained_path=checkpoint)
         c = self.policy.config
+        if n_action_steps:                 # replan more often than the training default
+            if not 1 <= n_action_steps <= c.chunk_size:
+                raise SystemExit(f'--n-action-steps must be 1..{c.chunk_size}')
+            c.n_action_steps = n_action_steps
         self.n_action_steps = int(c.n_action_steps)
         self.image_keys = [k for k in c.input_features if k.startswith('observation.images.')]
         self.cameras = [k.rsplit('.', 1)[1] for k in self.image_keys]
@@ -178,13 +182,16 @@ def main(argv=None):
     p.add_argument('--device', choices=['cpu', 'mps', 'cuda'], help='default: best available')
     p.add_argument('--host', default='0.0.0.0')
     p.add_argument('--port', type=int, default=8000)
+    p.add_argument('--n-action-steps', type=int, metavar='N',
+                   help='actions played per query (1..chunk size; the checkpoint was trained '
+                        'with 20).  Smaller = replans more often, reacts faster')
     p.add_argument('--selftest', action='store_true')
     p.add_argument('--dummy', action='store_true', help='hold still; no LeRobot needed')
     args = p.parse_args(argv)
     if args.dummy:
         runner = DummyPolicy()
     elif args.checkpoint:
-        runner = ACTRunner(args.checkpoint, args.device)
+        runner = ACTRunner(args.checkpoint, args.device, args.n_action_steps)
     else:
         p.error('give --checkpoint (or --dummy)')
     if args.selftest:

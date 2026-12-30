@@ -117,8 +117,11 @@ def run(args, arm, cameras, stopper=None, clock=time.monotonic, sleep=time.sleep
             frames[c] = f
         state = [arm.get_pose()[n] for n in JOINT_NAMES]
         actions, latency = request_actions(args.server, state, frames, size)
+        last = actions[-1]
+        reach = max(abs(a - s) for a, s in zip(last, state))     # how far it plans to go
         print(f't={clock() - t_start:5.1f}s  server {latency * 1000:4.0f} ms  '
-              f'pose={[round(s) for s in state]}')
+              f'pose={[round(s) for s in state]}  claw {state[0]:.0f}->{last[0]:.0f}  '
+              f'plans to move up to {reach:.1f} deg')
         for a in actions:
             tick = clock()
             if stopper:
