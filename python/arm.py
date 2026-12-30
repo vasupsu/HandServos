@@ -56,9 +56,9 @@ WAKE_SEQUENCE = [
     ({'elbow_lift': 80}, 1.0),
 ]
 SLEEP_SEQUENCE = [
+    ({'shoulder_lift': 10}, 1.0),      # shoulder first, then fold the rest
     ({'elbow_lift': 70}, 1.0),
     ({'wrist_lift': 60}, 1.0),
-    ({'shoulder_lift': 10}, 1.0),
     ({'elbow_lift': 60}, 1.0),
     ({'claw': 71, 'wrist_turn': 0, 'shoulder_turn': 91}, 1.0),
 ]
