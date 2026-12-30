@@ -249,7 +249,7 @@ def main(argv=None):
     if cameras is None:
         cameras = sorted({row[2] if len(row) > 2 else 'cam'
                           for _, r in recs[:1] for row in r.frames})
-    print(f'{len(files)} recordings, fps={fps:g}, cameras={cameras or "none"}')
+    print(f'{len(recs)} recordings, fps={fps:g}, cameras={cameras or "none"}')
 
     episodes, skipped = [], []
     for f, rec in recs:
