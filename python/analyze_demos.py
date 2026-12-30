@@ -32,10 +32,28 @@ def claw_events(t, claw, speed=20.0, gap=1.0):
     return events
 
 
+def still_before(t, P, i, speed=3.0, window=0.5):
+    """Seconds the five non-claw joints were (nearly) still just before sample i.
+
+    Arm speed is the largest joint speed in deg/s, smoothed over `window` seconds;
+    "still" means below `speed`.  Counts back from i to the last time it was faster.
+    """
+    dt = np.maximum(np.diff(t), 1e-6)
+    v = (np.abs(np.diff(P[:, 1:], axis=0)) / dt[:, None]).max(axis=1)
+    k = max(1, int(round(window / float(np.median(dt)))))
+    v = np.convolve(v, np.ones(k) / k, mode='same')
+    j = min(i, len(v) - 1)
+    while j >= 0 and v[j] < speed:
+        j -= 1
+    return t[min(i, len(t) - 1)] - t[j + 1] if j >= -1 else 0.0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('folder')
+    p.add_argument('--still-speed', type=float, default=3.0, metavar='DEG_PER_S',
+                   help='arm counts as still below this speed (default 3)')
     p.add_argument('--compare', nargs=len(JOINT_NAMES), type=float, metavar='ANGLE')
     args = p.parse_args(argv)
     files = sorted(glob.glob(os.path.join(args.folder, 'rec_*.json')))
@@ -57,12 +75,25 @@ def main(argv=None):
         c = allp[:, j]
         print(f'{n:14s} {c.min():6.0f} {np.percentile(c, 5):6.0f} {c.mean():6.0f} '
               f'{np.percentile(c, 95):6.0f} {c.max():6.0f}')
-    print('\nPer demo: duration, then each claw move as  time s -> claw angle  [pose at that moment]')
+    print('\nPer demo: duration, the arm standing still (s) just before the first claw move '
+          '(the grasp),\nthen each claw move as  time s -> claw angle  [pose at that moment]')
+    stills = []
     for name, t, P in demos:
         ev = claw_events(t, P[:, 0])
         s = '; '.join(f'{t[i]:.0f}s -> {P[min(i + 10, len(P) - 1), 0]:.0f} '
                       f'[{" ".join(f"{x:.0f}" for x in P[i])}]' for i in ev[:6])
-        print(f'{name}  {t[-1]:5.1f}s  {len(ev)} claw moves: {s}')
+        if ev:
+            st = still_before(t, P, ev[0], args.still_speed)
+            stills.append(st)
+            lead = f'still {st:4.1f}s before grasp'
+        else:
+            lead = 'no claw move'
+        print(f'{name}  {t[-1]:5.1f}s  {lead}  {len(ev)} claw moves: {s}')
+    if stills:
+        a = np.array(stills)
+        print(f'\nStill before the grasp (arm below {args.still_speed:g} deg/s): '
+              f'median {np.median(a):.1f}s, p90 {np.percentile(a, 90):.1f}s, max {a.max():.1f}s; '
+              f'{int((a > 2.0).sum())} of {len(a)} demos wait more than 2 s')
     if args.compare:
         q = np.array(args.compare)
         print(f'\nNearest demo pose to {args.compare}:')
