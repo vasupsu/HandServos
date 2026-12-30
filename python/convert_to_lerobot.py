@@ -14,6 +14,8 @@ Steps are resampled to a uniform --fps (default: the recording's rate). Steps
 before every camera has produced a frame are dropped. Needs frames to have been
 recorded (run_teleop.py --cameras ...). --dry-run checks the data and prints
 statistics without needing LeRobot installed.
+
+--trim-idle SECONDS shortens stretches where the arm stands still (see --still-speed).
 """
 import argparse
 import bisect
@@ -29,7 +31,45 @@ def find_recordings(folder):
     return sorted(glob.glob(os.path.join(folder, 'rec_*.json')))
 
 
-def build_episode(rec, fps, cameras=None):
+def trim_still_indices(states, fps, keep_seconds, speed=3.0, window=0.5):
+    """Indices of the steps to keep when long still stretches are shortened.
+
+    A stretch where every joint (the claw too) moves slower than `speed` deg/s
+    (smoothed over `window` s) and that lasts longer than keep_seconds is thinned out
+    evenly to keep_seconds, so any slow drift in it is kept but played faster.
+    Everything else is kept.
+    """
+    n = len(states)
+    if n < 3:
+        return list(range(n))
+    v = [max(abs(b - a) for a, b in zip(states[i], states[i + 1])) * fps
+         for i in range(n - 1)]
+    v.append(v[-1])
+    k = max(1, int(round(window * fps)))
+    half = k // 2
+    sm = [sum(v[max(0, i - half):i + half + 1]) / len(v[max(0, i - half):i + half + 1])
+          for i in range(n)]
+    keep_n = max(2, int(round(keep_seconds * fps)))
+    out, i = [], 0
+    while i < n:
+        if sm[i] >= speed:
+            out.append(i)
+            i += 1
+            continue
+        j = i
+        while j < n and sm[j] < speed:
+            j += 1
+        length = j - i
+        if length <= keep_n:
+            out.extend(range(i, j))
+        else:
+            out.extend(i + int(round(m * (length - 1) / (keep_n - 1)))
+                       for m in range(keep_n))
+        i = j
+    return out
+
+
+def build_episode(rec, fps, cameras=None, trim_idle=None, still_speed=3.0):
     """Return (times, states, actions, frame_paths) on a uniform time grid.
 
     frame_paths maps camera -> list of file names (one per step), relative to the
@@ -68,6 +108,11 @@ def build_episode(rec, fps, cameras=None):
             paths[c].append(by_cam[c][j][1])
     if len(states) < 2:
         return None
+    if trim_idle:
+        keep = trim_still_indices(states, fps, trim_idle, still_speed)
+        states = [states[i] for i in keep]
+        paths = {c: [p[i] for i in keep] for c, p in paths.items()}
+        times = [m / fps for m in range(len(states))]
     actions = states[1:] + [states[-1]]
     return times, states, actions, paths
 
@@ -126,6 +171,12 @@ def parse_args(argv):
                    help='resize images to WxH (default 320x180)')
     p.add_argument('--cameras', nargs='+', default=None,
                    help='cameras to include (default: all found in the first recording)')
+    p.add_argument('--trim-idle', type=float, default=None, metavar='SECONDS',
+                   help='shorten every stretch where the arm stands (nearly) still to at most '
+                        'this long, e.g. 0.5, so the moment of the next action (such as '
+                        'closing the claw) is less ambiguous.  Default: keep everything')
+    p.add_argument('--still-speed', type=float, default=3.0, metavar='DEG_PER_S',
+                   help='the arm counts as still below this speed (default 3)')
     p.add_argument('--dry-run', action='store_true',
                    help='only check and print statistics; write nothing')
     return p.parse_args(argv)
@@ -147,7 +198,7 @@ def main(argv=None):
 
     episodes, skipped = [], []
     for f, rec in recs:
-        ep = build_episode(rec, fps, cameras)
+        ep = build_episode(rec, fps, cameras, args.trim_idle, args.still_speed)
         if ep is None:
             skipped.append(os.path.basename(f))
         else:
@@ -157,6 +208,11 @@ def main(argv=None):
     steps = sum(len(ep[0]) for _, ep in episodes)
     print(f'usable episodes: {len(episodes)}  steps: {steps}  '
           f'mean length: {steps / max(1, len(episodes)):.0f} steps')
+    if args.trim_idle:
+        full = sum(len(ep[0]) for ep in (build_episode(r, fps, cameras) for _, r in recs)
+                   if ep)
+        print(f'--trim-idle {args.trim_idle:g}: {full} -> {steps} steps '
+              f'({full - steps} removed, {100.0 * (full - steps) / max(1, full):.0f}%)')
     if skipped:
         print(f'skipped (no samples or missing a camera): {skipped}')
     if not cameras:

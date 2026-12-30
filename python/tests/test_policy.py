@@ -61,3 +61,27 @@ def test_policy_round_trip_and_step_limit():
     pose, limited = run_policy.limit_step({n: 0.0 for n in JOINT_NAMES},
                                           {n: 10.0 for n in JOINT_NAMES}, 5.0)
     assert limited and all(v == 5.0 for v in pose.values())
+
+
+def test_trim_still_keeps_motion_and_shortens_pauses():
+    from convert_to_lerobot import build_episode, trim_still_indices
+    from recorder import Recorder
+    from arm import REST_POSE
+    r = Recorder(JOINT_NAMES, 20.0)
+    r.start(0.0)
+    for k in range(400):                       # move 5 s, stand still 10 s, then move claw
+        pose = dict(REST_POSE)
+        pose['shoulder_turn'] = 60 + min(k, 100) * 0.5
+        pose['claw'] = 70 if k < 300 else 70 + (k - 300) * 2
+        t = r.add_sample(pose, k * 0.05)
+        if k % 20 == 0:
+            r.add_frame(t, f'f/{k:06d}.jpg', 'usb')
+    full = build_episode(r.rec, 20.0, ['usb'])
+    cut = build_episode(r.rec, 20.0, ['usb'], trim_idle=0.5)
+    assert len(full[1]) >= 399 and 190 < len(cut[1]) < 230       # the 10 s pause shrinks to about 0.5 s
+    assert cut[1][0] == full[1][0] and cut[1][-1] == full[1][-1]  # start and end kept
+    assert cut[2][-2] == cut[1][-1]                               # actions follow the kept states
+    assert len(cut[0]) == len(cut[1]) == len(cut[3]['usb'])
+    jump = max(abs(b - a) for s0, s1 in zip(cut[1], cut[1][1:]) for a, b in zip(s0, s1))
+    assert jump <= 2.5                                            # no teleporting at the seams
+    assert trim_still_indices(full[1], 20.0, 0.5) == trim_still_indices(full[1], 20.0, 0.5)
