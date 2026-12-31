@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass, field
 
 from arm import JOINT_NAMES, REST_POSE
+from frame_saver import FrameSaver
 from player import replay
 from recorder import Recorder, load_recording
 
@@ -102,7 +103,8 @@ def apply_deadzone(v, dz):
 class Teleop:
     def __init__(self, arm, controls=CONTROLS, deadzone=0.15, out_dir='recordings',
                  rate_hz=20.0, cameras=None, frame_every=4, replay_path=None,
-                 clock=time.monotonic, exit_window=3.0, manual_setup=False):
+                 clock=time.monotonic, exit_window=3.0, manual_setup=False,
+                 frame_size=None):
         self.arm = arm
         self.controls = controls
         self.deadzone = deadzone
@@ -110,6 +112,8 @@ class Teleop:
         self.rate_hz = rate_hz
         self.cameras = dict(cameras or {})     # name -> camera (read/save/release)
         self.frame_every = frame_every
+        self.frame_size = frame_size           # (W, H) to shrink saved pictures, or None
+        self.saver = FrameSaver()
         self.replay_path = replay_path
         self.clock = clock
         self.exit_window = exit_window
@@ -223,13 +227,15 @@ class Teleop:
                 rel = os.path.join(f'{self._stamp}_frames', name,
                                    f'{self._samples_seen:06d}.jpg')
                 path = os.path.join(self.out_dir, rel)
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                cam.save(path, frame)
+                self.saver.submit(cam.save, path, frame, self.frame_size)
                 self.recorder.add_frame(t, rel, name)
 
     def save_recording(self):
         if self.recorder.is_empty():
             return None
+        failed = self.saver.flush()            # pictures are written in the background
+        if failed:
+            print(f'WARNING: {len(failed)} pictures could not be saved, first: {failed[0]}')
         stamp = self._stamp or time.strftime('rec_%Y%m%d_%H%M%S')
         path = os.path.join(self.out_dir, f'{stamp}.json')
         self.recorder.save(path)
