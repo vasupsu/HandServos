@@ -118,19 +118,19 @@ def main(argv=None):
             j = rows[(i + k) % len(rows)]
             p = float(np.array(runner.act(list(r['state']), j['images']))[-1, TURN]
                       - r['state'][TURN])
-            plans.append(p)
-            t_state.append(r['true'])
-            t_image.append(j['true'])
             if k == 0:
                 own_plan.append(p)
                 own_true.append(r['true'])
-            else:
+            else:                      # pairs with its own images would count for both sides
+                plans.append(p)
+                t_state.append(r['true'])
+                t_image.append(j['true'])
                 oth.append(p)
         rt = '' if r['release'] is None else f'{r["release"]:+.0f}'
         print(f'{r["name"]:16s} {r["tm"]:6.1f}s {r["true"]:+10.1f} {own_plan[-1]:+10.1f} '
               f'{np.mean(oth):+19.1f} {rt:>16s}')
     s = pair_stats(plans, t_state, t_image)
-    print(f'\n{len(rows)} demos, {s["n"]} (joint angles, images) pairs.')
+    print(f'\n{len(rows)} demos, {s["n"]} mixed (joint angles of one demo, images of another) pairs.')
     print(f'own joint angles + own images: planned turn vs what the demo did: '
           f'correlation {corr(own_plan, own_true):.2f}')
     print(f'plan vs what the demo owning the JOINT ANGLES did: {s["corr_state"]:.2f}')
