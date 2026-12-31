@@ -20,6 +20,7 @@ Each tick's move is also limited to --max-step-deg, so a bad prediction cannot s
 import argparse
 import base64
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -36,10 +37,28 @@ def http_json(url, payload=None, timeout=10.0):
         return json.loads(r.read())
 
 
+def resize_frame(frame, size):
+    """BGR frame -> BGR frame resized to size=(W, H) with INTER_AREA (as the converter does)."""
+    import cv2
+    return cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+
+
+def save_frames(folder, t, state, frames, size):
+    """Save exactly the images the server receives (resized, BGR PNG) plus the state."""
+    import cv2
+    os.makedirs(folder, exist_ok=True)
+    stamp = f't{t:07.2f}'
+    for c, f in frames.items():
+        cv2.imwrite(os.path.join(folder, f'{stamp}_{c}.png'), resize_frame(f, size))
+    with open(os.path.join(folder, 'states.jsonl'), 'a') as fh:
+        fh.write(json.dumps({'t': round(t, 2), 'state': [round(float(x), 2) for x in state],
+                             'images': [f'{stamp}_{c}.png' for c in frames]}) + '\n')
+
+
 def encode_frame(frame, size):
     """BGR frame -> base64 PNG of the BGR image resized to size=(W, H) (INTER_AREA)."""
     import cv2
-    small = cv2.resize(frame, size, interpolation=cv2.INTER_AREA)
+    small = resize_frame(frame, size)
     ok, buf = cv2.imencode('.png', small)
     if not ok:
         raise RuntimeError('PNG encoding failed')
@@ -122,6 +141,8 @@ def run(args, arm, cameras, stopper=None, clock=time.monotonic, sleep=time.sleep
                 raise RuntimeError(f'camera {c} has produced no frame')
             frames[c] = f
         state = [desired[n] for n in JOINT_NAMES]
+        if getattr(args, 'save_frames', None):
+            save_frames(args.save_frames, clock() - t_start, state, frames, size)
         actions, latency = request_actions(args.server, state, frames, size)
         last = actions[-1]
         reach = max(abs(a - s) for a, s in zip(last, state))     # how far it plans to go
@@ -173,6 +194,10 @@ def parse_args(argv):
                    help='gamepad disconnect or X (triangle) stops the run and sleeps the arm')
     p.add_argument('--no-sleep-at-end', action='store_true',
                    help='leave the arm where it is when the run ends')
+    p.add_argument('--save-frames', metavar='DIR',
+                   help='save every image sent to the server (as the model sees it: resized, '
+                        'BGR PNG) and the state to DIR, one set per request (about 1/s), '
+                        'to compare with the training images')
     p.add_argument('--verbose', action='store_true')
     return p.parse_args(argv)
 
