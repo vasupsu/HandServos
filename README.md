@@ -10,6 +10,7 @@ Arm control with a PCA9685 servo board (I2C bus 0) and a USB gamepad.
 
 1. [Demo 1: arm record-replay](https://www.youtube.com/watch?v=uXD4dYM0NsQ)
 2. [Demo 2: record 50 demos for training](https://youtu.be/8JnbURMx71M)
+3. [Demo 3: Test ACT policy training](https://youtu.be/D247OS7jiV0)
 
 ## Installation
 
