@@ -48,6 +48,46 @@ def still_before(t, P, i, speed=3.0, window=0.5):
     return t[min(i, len(t) - 1)] - t[j + 1] if j >= -1 else 0.0
 
 
+def after_grasp(t, P, settle=0.5, move_speed=5.0):
+    """What the arm does right after the claw has finished closing (the first claw move).
+
+    Returns None if there is no claw move.  Otherwise a dict: `wait` = seconds from the
+    claw settling until the arm (any non-claw joint) moves faster than move_speed deg/s,
+    `creep` = mean arm speed (deg/s) during that wait, `delta` = net change of every joint
+    in the 2 s after the move starts, `peak` = fastest joint speed in those 2 s and `first`
+    = the joint moving fastest when it starts.
+    """
+    ev = claw_events(t, P[:, 0])
+    if not ev:
+        return None
+    dt = np.maximum(np.diff(t), 1e-6)
+    v = np.abs(np.diff(P, axis=0)) / dt[:, None]
+    k = max(1, int(round(0.25 / float(np.median(dt)))))
+    ker = np.ones(k) / k
+    vs = np.column_stack([np.convolve(v[:, j], ker, mode='same') for j in range(v.shape[1])])
+    claw_v, arm_v = vs[:, 0], vs[:, 1:].max(axis=1)
+    need = max(1, int(round(settle / float(np.median(dt)))))
+    j, run = ev[0], 0
+    while j < len(claw_v):
+        run = run + 1 if claw_v[j] < 5.0 else 0
+        if run >= need and j - ev[0] > 2:
+            break
+        j += 1
+    if j >= len(claw_v):
+        return None
+    i1 = max(ev[0], j - need + 1)                       # the claw is still from here on
+    m = i1
+    while m < len(arm_v) and arm_v[m] < move_speed:
+        m += 1
+    if m >= len(arm_v):
+        return {'moved': False, 'wait': float(t[-1] - t[i1])}
+    e = min(int(np.searchsorted(t, t[m] + 2.0)), len(t) - 1)
+    return {'moved': True, 'wait': float(t[m] - t[i1]),
+            'creep': float(arm_v[i1:m].mean()) if m > i1 else 0.0,
+            'delta': P[e] - P[m], 'peak': float(arm_v[m:e + 1].max()),
+            'first': JOINT_NAMES[1 + int(np.argmax(vs[m, 1:]))]}
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -94,6 +134,35 @@ def main(argv=None):
         print(f'\nStill before the grasp (arm below {args.still_speed:g} deg/s): '
               f'median {np.median(a):.1f}s, p90 {np.percentile(a, 90):.1f}s, max {a.max():.1f}s; '
               f'{int((a > 2.0).sum())} of {len(a)} demos wait more than 2 s')
+    print('\nAfter the grasp: wait = seconds from the claw being closed until the arm moves '
+          '(> 5 deg/s),\ncreep = mean arm speed while waiting, then the change of shoulder_lift / '
+          'elbow_lift in the next 2 s and the fastest joint speed')
+    sl, el = JOINT_NAMES.index('shoulder_lift'), JOINT_NAMES.index('elbow_lift')
+    res = []
+    for name, t, P in demos:
+        r = after_grasp(t, P)
+        if r is None:
+            print(f'{name}  no claw move')
+        elif not r['moved']:
+            print(f'{name}  arm never moved again ({r["wait"]:.1f} s left)')
+        else:
+            res.append(r)
+            print(f'{name}  wait {r["wait"]:4.1f}s  creep {r["creep"]:4.1f} deg/s  '
+                  f'then 2 s: shoulder_lift {r["delta"][sl]:+4.0f}  elbow {r["delta"][el]:+4.0f}  '
+                  f'peak {r["peak"]:4.0f} deg/s  first: {r["first"]}')
+    if res:
+        def q(key, fn=lambda x: x):
+            a = np.array([fn(r[key]) for r in res], dtype=float)
+            return (f'median {np.median(a):.1f}  p10 {np.percentile(a, 10):.1f}  '
+                    f'p90 {np.percentile(a, 90):.1f}')
+        print(f'\nAfter the grasp, over {len(res)} demos:')
+        print(f'  wait before the arm moves (s):        {q("wait")}')
+        print(f'  creep while waiting (deg/s):          {q("creep")}')
+        print(f'  fastest joint speed once moving:      {q("peak")}')
+        print(f'  shoulder_lift change in next 2 s:     {q("delta", lambda d: d[sl])}')
+        print(f'  elbow_lift change in next 2 s:        {q("delta", lambda d: d[el])}')
+        print(f'  arm starts moving within 1 s: '
+              f'{sum(r["wait"] <= 1.0 for r in res)} of {len(res)} demos')
     if args.compare:
         q = np.array(args.compare)
         print(f'\nNearest demo pose to {args.compare}:')
