@@ -25,6 +25,7 @@ from probe_carry import corr, state_at
 from recorder import load_recording
 
 CHECK = ['shoulder_turn', 'shoulder_lift', 'elbow_lift']
+WAKE_POSE = [70, 90, 40, 80, 30, 1]      # claw, shoulder_turn, shoulder_lift, elbow, wrist_lift, wrist_turn
 
 
 def cube_stats(plan, true):
@@ -54,6 +55,9 @@ def main(argv=None):
     p.add_argument('--recordings', required=True)
     p.add_argument('--device', choices=['cpu', 'mps', 'cuda'])
     p.add_argument('--demos', type=int, default=30)
+    p.add_argument('--fixed-start', action='store_true',
+                   help='give the policy the same wake pose for every demo (the recorded start '
+                        'poses differ a little), so only the images can tell it where the cube is')
     args = p.parse_args(argv)
 
     from policy_server import ACTRunner
@@ -73,6 +77,8 @@ def main(argv=None):
         P = np.array([[r[c] for c in cols] for r in rec.samples], dtype=float)
         ev = claw_events(t, P[:, 0])
         state, images = d['at'](0.0)
+        if args.fixed_start:
+            state = list(WAKE_POSE)
         plan = np.array(runner.act(list(state), images)) - np.array(state)
         true = state_at(t, P, t[ev[0]]) - np.array(state)
         rows.append({'name': d['name'][4:-5], 'state': state,
