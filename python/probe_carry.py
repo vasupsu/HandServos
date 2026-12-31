@@ -2,15 +2,11 @@
 
     python probe_carry.py --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
 
-For every demo it picks the moment the arm starts to carry the cube (after the grasp), asks the
-policy for the next 2 s with that demo's own camera images and joint angles, and compares the
-planned shoulder_turn change with what the demo really did.  It also asks again with the
-images of other demos (same joint angles).  Reading the result:
-  * plan follows the demo (high correlation, error well below "always the average"):
-    the policy finds the dish in the images; the live failure is a different problem.
-  * plan is the same for every demo, or follows the images of another demo's dish poorly:
-    the policy only learned an average carry direction and does not find the dish.
-    Needs more demos / more varied dish positions, or a model with better visual features.
+For every demo it takes the moment just before the arm starts to turn towards the dish
+(after the grasp) and asks the policy for the next 2 s, giving it the joint angles of demo i
+and the camera images of demo j (j = i itself and a few other demos).  It then checks whether
+the planned shoulder_turn change follows what demo i did (the joint angles decide the
+direction) or what demo j did (the images decide, i.e. the policy finds the dish).
 """
 import argparse
 import glob
@@ -27,14 +23,18 @@ TURN = JOINT_NAMES.index('shoulder_turn')
 LIFT = JOINT_NAMES.index('shoulder_lift')
 
 
-def carry_start(t, P, t_grasp, move=3.0, settle=0.5):
-    """First time after the grasp that a non-claw joint is `move` deg away from where it
-    was `settle` s after the grasp started.  P columns follow JOINT_NAMES.  None if never."""
+def carry_start(t, P, t_grasp, move=3.0, settle=0.5, joint=None):
+    """First time after the grasp that a non-claw joint (or only `joint`) is `move` deg away
+    from where it was `settle` s after the grasp started.  P columns follow JOINT_NAMES.
+    None if it never happens."""
     t = np.asarray(t)
     P = np.asarray(P, dtype=float)
-    ref = P[np.searchsorted(t, t_grasp + settle)]
-    start = np.searchsorted(t, t_grasp + settle)
-    dev = np.abs(P[start:, 1:] - ref[1:]).max(axis=1)
+    start = int(np.searchsorted(t, t_grasp + settle))
+    if start >= len(t):
+        return None
+    ref = P[start]
+    cols = slice(1, None) if joint is None else [joint]
+    dev = np.abs(P[start:, cols] - ref[cols]).reshape(len(t) - start, -1).max(axis=1)
     k = np.nonzero(dev > move)[0]
     return float(t[start + k[0]]) if len(k) else None
 
@@ -43,25 +43,30 @@ def state_at(t, P, when):
     return np.asarray(P, dtype=float)[min(len(t) - 1, max(0, np.searchsorted(t, when)))]
 
 
-def summarize(true, plan, plan_other):
-    """true / plan / plan_other: shoulder_turn change (deg) per demo."""
-    true, plan, plan_other = (np.asarray(x, dtype=float) for x in (true, plan, plan_other))
-    out = {'n': len(true),
-           'true_std': float(true.std()), 'plan_std': float(plan.std()),
-           'mae_plan': float(np.abs(plan - true).mean()),
-           'mae_mean': float(np.abs(true.mean() - true).mean()),      # always-the-average
-           'sign': float((np.sign(plan) == np.sign(true)).mean()),
-           'corr': float(np.corrcoef(true, plan)[0, 1]) if plan.std() > 1e-9 and true.std() > 1e-9
-           else float('nan'),
-           'other_gap': float(np.abs(plan_other - plan).mean())}
-    return out
+def corr(a, b):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if a.std() < 1e-9 or b.std() < 1e-9:
+        return float('nan')
+    return float(np.corrcoef(a, b)[0, 1])
+
+
+def pair_stats(plans, true_state, true_image):
+    """plans[k]: planned shoulder_turn change when the joint angles of demo i and the images
+    of demo j were given.  true_state[k] / true_image[k]: what demo i / demo j really did."""
+    return {'n': len(plans), 'corr_state': corr(plans, true_state),
+            'corr_image': corr(plans, true_image)}
 
 
 def verdict(s):
-    if not s['mae_plan'] < 0.7 * s['mae_mean']:
-        return ('the plan is hardly better than always turning the average amount: '
-                'the policy does not find the dish')
-    return 'the plan follows each demo\'s dish direction'
+    cs, ci = s['corr_state'], s['corr_image']
+    if np.isnan(cs) or np.isnan(ci):
+        return 'the plan does not vary: no information about the dish direction'
+    if cs > ci + 0.2:
+        return ('the turn direction follows the JOINT ANGLES, not the dish in the images '
+                '(the policy looks up a similar demo by pose)')
+    if ci > cs + 0.2:
+        return 'the turn direction follows the IMAGES: the policy finds the dish'
+    return 'the turn direction follows neither clearly'
 
 
 def main(argv=None):
@@ -89,45 +94,47 @@ def main(argv=None):
         cols = [rec.joints.index(n) + 1 for n in JOINT_NAMES]
         P = np.array([[r[c] for c in cols] for r in rec.samples], dtype=float)
         ev = claw_events(t, P[:, 0])
-        tg = t[ev[0]]
-        tc = carry_start(t, P, tg)
+        tc = carry_start(t, P, t[ev[0]], joint=TURN)
         if tc is None:
             continue
-        s0 = state_at(t, P, tc)
-        true = state_at(t, P, tc + 2.0) - s0
-        rel = (state_at(t, P, t[ev[1]]) - s0) if len(ev) > 1 else None
-        rows.append({'name': d['name'][4:-5], 'at': d['at'], 'tc': tc, 's0': s0, 'true': true,
-                     'release_turn': None if rel is None else float(rel[TURN])})
+        tm = tc - 0.3                    # just before the demo starts to turn
+        s0 = state_at(t, P, tm)
+        true = float(state_at(t, P, tm + 1.95)[TURN] - s0[TURN])
+        rel = (float(state_at(t, P, t[ev[1]])[TURN] - s0[TURN]) if len(ev) > 1 else None)
+        state, images = d['at'](tm)
+        rows.append({'name': d['name'][4:-5], 'tm': tm, 'state': state, 'images': images,
+                     'true': true, 'release': rel})
         if len(rows) >= args.demos:
             break
     if len(rows) < 4:
         print('Need at least 4 usable demos')
         return 1
-    for r in rows:
-        state, images = r['at'](r['tc'])
-        r['state'], r['images'] = state, images
-        r['plan'] = np.array(runner.act(list(state), images)) - np.array(state)
-    print(f'{"demo":16s} {"carry at":>8s} {"true dTurn(2s)":>15s} {"plan dTurn":>11s} '
-          f'{"plan, other images":>19s} {"true turn to release":>21s}')
-    plan, other, true = [], [], []
+    print(f'{"demo":16s} {"moment":>7s} {"true turn":>10s} {"plan, own":>10s} '
+          f'{"plan, other images":>19s} {"turn to release":>16s}')
+    plans, t_state, t_image, own_plan, own_true = [], [], [], [], []
     for i, r in enumerate(rows):
         oth = []
-        for k in range(1, args.others + 1):
+        for k in range(0, args.others + 1):             # k = 0: the demo's own images
             j = rows[(i + k) % len(rows)]
-            oth.append(np.array(runner.act(list(r['state']), j['images'])) [-1, TURN] - r['state'][TURN])
-        plan.append(float(r['plan'][-1, TURN]))
-        other.append(float(np.mean(oth)))
-        true.append(float(r['true'][TURN]))
-        rt = '' if r['release_turn'] is None else f'{r["release_turn"]:+.0f}'
-        print(f'{r["name"]:16s} {r["tc"]:7.1f}s {true[-1]:+14.1f} {plan[-1]:+11.1f} '
-              f'{other[-1]:+19.1f} {rt:>21s}')
-    s = summarize(true, plan, other)
-    print(f'\n{s["n"]} demos.  true dTurn spread (std) {s["true_std"]:.1f} deg, '
-          f'plan spread {s["plan_std"]:.1f} deg')
-    print(f'error of the plan {s["mae_plan"]:.1f} deg vs {s["mae_mean"]:.1f} deg for '
-          f'"always the average";  correlation {s["corr"]:.2f};  same direction in '
-          f'{s["sign"]:.0%} of the demos')
-    print(f'plan changes by {s["other_gap"]:.1f} deg on average when the images come from another demo')
+            p = float(np.array(runner.act(list(r['state']), j['images']))[-1, TURN]
+                      - r['state'][TURN])
+            plans.append(p)
+            t_state.append(r['true'])
+            t_image.append(j['true'])
+            if k == 0:
+                own_plan.append(p)
+                own_true.append(r['true'])
+            else:
+                oth.append(p)
+        rt = '' if r['release'] is None else f'{r["release"]:+.0f}'
+        print(f'{r["name"]:16s} {r["tm"]:6.1f}s {r["true"]:+10.1f} {own_plan[-1]:+10.1f} '
+              f'{np.mean(oth):+19.1f} {rt:>16s}')
+    s = pair_stats(plans, t_state, t_image)
+    print(f'\n{len(rows)} demos, {s["n"]} (joint angles, images) pairs.')
+    print(f'own joint angles + own images: planned turn vs what the demo did: '
+          f'correlation {corr(own_plan, own_true):.2f}')
+    print(f'plan vs what the demo owning the JOINT ANGLES did: {s["corr_state"]:.2f}')
+    print(f'plan vs what the demo owning the IMAGES did:       {s["corr_image"]:.2f}')
     print('->', verdict(s))
     return 0
 

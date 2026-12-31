@@ -16,11 +16,15 @@ def test_carry_start_finds_first_real_move():
     tc = probe_carry.carry_start(t, P, t_grasp=4.0)
     assert 8.5 < tc < 8.8                              # 3 deg after the start
     assert probe_carry.carry_start(t, P[:, :] * 0 + P[0], 4.0) is None
+    assert probe_carry.carry_start(t, P, 4.0, joint=2) is None     # only the turn moved
 
 
-def test_summarize_tells_following_from_average():
-    true = np.array([-20, -10, 10, 20, -15, 15.0])
-    good = probe_carry.summarize(true, true * 0.9, true)
-    flat = probe_carry.summarize(true, np.full(6, 2.0), true)
-    assert 'follows' in probe_carry.verdict(good)
-    assert 'does not find the dish' in probe_carry.verdict(flat)
+def test_pair_stats_tells_state_from_image_following():
+    rng = np.random.default_rng(0)
+    ti = rng.normal(0, 20, 60)                          # what the demo owning the angles did
+    tj = rng.normal(0, 20, 60)                          # what the demo owning the images did
+    by_state = probe_carry.pair_stats(ti + rng.normal(0, 2, 60), ti, tj)
+    by_image = probe_carry.pair_stats(tj + rng.normal(0, 2, 60), ti, tj)
+    assert 'JOINT ANGLES' in probe_carry.verdict(by_state)
+    assert 'IMAGES' in probe_carry.verdict(by_image)
+    assert 'does not vary' in probe_carry.verdict(probe_carry.pair_stats(np.zeros(60), ti, tj))
