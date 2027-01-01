@@ -5,16 +5,16 @@ joints can move at the same time. Stick deflection sets the joint *speed*.
 
 The mapping is the CONTROLS table below. Edit it to rearrange or flip a joint
 (sign -1 reverses direction). Axis/button names are approxeng.input names; run
-`python run_teleop.py --test-pad` to see which ones your pad produces.
+`python -m handservos.teleop.run_teleop --test-pad` to see which ones your pad produces.
 """
 import os
 import time
 from dataclasses import dataclass, field
 
-from arm import JOINT_NAMES, REST_POSE
-from frame_saver import FrameSaver
-from player import replay
-from recorder import Recorder, load_recording
+from handservos.core.arm import JOINT_NAMES, REST_POSE
+from handservos.hardware.frame_saver import FrameSaver
+from handservos.teleop.player import replay
+from handservos.core.recorder import Recorder, load_recording
 
 # Directions follow the original script: stick "left"/"up" (value -1) decreases the
 # angle for every joint except elbow_lift, which was reversed there.

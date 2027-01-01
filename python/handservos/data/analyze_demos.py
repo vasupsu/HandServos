@@ -1,7 +1,7 @@
 """Summarise the teleop demos and compare a pose with them.
 
-    python analyze_demos.py RECORDINGS_DIR
-    python analyze_demos.py RECORDINGS_DIR --compare 68 122 100 90 30 1
+    python -m handservos.data.analyze_demos RECORDINGS_DIR
+    python -m handservos.data.analyze_demos RECORDINGS_DIR --compare 68 122 100 90 30 1
 
 Prints, per joint, the range over all demos; per demo, how long it took and when the
 claw moved (with the arm pose at each claw move: a grasp or release shows up as one);
@@ -16,8 +16,8 @@ import sys
 
 import numpy as np
 
-from arm import JOINT_NAMES
-from recorder import load_recording
+from handservos.core.arm import JOINT_NAMES
+from handservos.core.recorder import load_recording
 
 
 def claw_events(t, claw, speed=20.0, gap=1.0):

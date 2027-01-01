@@ -1,11 +1,11 @@
 """Gamepad teleop for the 6-DOF arm (refactored version of servoPlay_HandServos.py).
 
-    python run_teleop.py                    # real arm (PCA9685 at I2C address 0x43)
-    python run_teleop.py --pca9685-address 0x41   # board at a different I2C address (hex)
-    python run_teleop.py --sim              # fake servos, real gamepad (check the mapping)
-    python run_teleop.py --test-pad         # print what your gamepad reports
-    python run_teleop.py --cameras csi usb  # also save frames from both cameras while recording
-    python run_teleop.py --replay FILE      # file used by the replay button (start)
+    python -m handservos.teleop.run_teleop                    # real arm (PCA9685 at I2C address 0x43)
+    python -m handservos.teleop.run_teleop --pca9685-address 0x41   # board at a different I2C address (hex)
+    python -m handservos.teleop.run_teleop --sim              # fake servos, real gamepad (check the mapping)
+    python -m handservos.teleop.run_teleop --test-pad         # print what your gamepad reports
+    python -m handservos.teleop.run_teleop --cameras csi usb  # also save frames from both cameras while recording
+    python -m handservos.teleop.run_teleop --replay FILE      # file used by the replay button (start)
 
 Controls (edit CONTROLS in teleop.py):
     Y (square)       wake the arm          X (triangle) twice: sleep and quit
@@ -19,8 +19,8 @@ import argparse
 import sys
 import time
 
-from arm import Arm, PCA9685Backend, SimBackend
-from teleop import ApproxengInput, CONTROLS, Teleop
+from handservos.core.arm import Arm, PCA9685Backend, SimBackend
+from handservos.teleop.teleop import ApproxengInput, CONTROLS, Teleop
 
 TEST_AXES = ['lx', 'ly', 'rx', 'ry', 'lt', 'rt', 'dx', 'dy']
 TEST_BUTTONS = ['l1', 'r1', 'dup', 'ddown', 'dleft', 'dright', 'start', 'select',
@@ -85,7 +85,7 @@ def main(argv=None):
     arm = Arm(backend)
     cameras = {}
     if args.cameras:
-        from camera import open_cameras
+        from handservos.hardware.camera import open_cameras
         cameras = open_cameras(
             args.cameras, warmup=args.camera_warmup,
             csi_kw={'sensor_id': args.csi_sensor},

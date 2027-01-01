@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import numpy as np
 
-import probe_policy
+from handservos.probes import probe_policy
 
 
 class Fake:

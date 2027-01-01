@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+recordings*/
+lerobot_data*/
+arm_act_*/
+live_frames*/

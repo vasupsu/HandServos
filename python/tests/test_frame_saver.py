@@ -10,12 +10,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import cv2
 import numpy as np
 
-import run_teleop
-from arm import Arm, SimBackend
-from frame_saver import FrameSaver
-from teleop import Teleop, InputState
-from recorder import load_recording
-from arm import JOINT_NAMES
+from handservos.teleop import run_teleop
+from handservos.core.arm import Arm, SimBackend
+from handservos.hardware.frame_saver import FrameSaver
+from handservos.teleop.teleop import Teleop, InputState
+from handservos.core.recorder import load_recording
+from handservos.core.arm import JOINT_NAMES
 
 
 def test_saver_does_not_block_and_flush_waits():

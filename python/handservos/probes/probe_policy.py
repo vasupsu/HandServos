@@ -2,7 +2,7 @@
 
 Run on the Mac, in the LeRobot environment (same flags as policy_server.py):
 
-    python probe_policy.py --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
+    python -m handservos.probes.probe_policy --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
 
 It takes real moments from your demos (mid-approach, just before the grasp, 2.5 s after the
 grasp) and asks the policy what to do while changing ONE input at a time:
@@ -22,9 +22,9 @@ import sys
 
 import numpy as np
 
-from analyze_demos import claw_events
-from arm import JOINT_NAMES
-from recorder import load_recording
+from handservos.data.analyze_demos import claw_events
+from handservos.core.arm import JOINT_NAMES
+from handservos.core.recorder import load_recording
 
 MOMENTS = [('mid-approach', 'half of the way to the grasp'),
            ('before grasp', '0.3 s before the claw starts to close'),
@@ -72,7 +72,7 @@ def verdict(r):
 
 
 def load_demo(path, folder, cams, size):
-    from convert_to_lerobot import load_image
+    from handservos.data.convert_to_lerobot import load_image
     rec = load_recording(path, JOINT_NAMES)
     if len(rec.samples) < 2 or not rec.frames:
         return None
@@ -114,7 +114,7 @@ def main(argv=None):
     p.add_argument('--swaps', type=int, default=3)
     args = p.parse_args(argv)
 
-    from policy_server import ACTRunner
+    from handservos.policy.policy_server import ACTRunner
     runner = ACTRunner(args.checkpoint, args.device)
     files = sorted(glob.glob(os.path.join(args.recordings, 'rec_*.json')))
     step = max(1, len(files) // max(1, args.demos))

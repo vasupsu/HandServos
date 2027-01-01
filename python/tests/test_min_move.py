@@ -8,9 +8,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import numpy as np
 
-import policy_server
-import run_policy
-from arm import Arm, SimBackend
+from handservos.policy import policy_server
+from handservos.policy import run_policy
+from handservos.core.arm import Arm, SimBackend
 
 
 class FakeClock:

@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import cv2
 import numpy as np
 
-import make_run_video
+from handservos.video import make_run_video
 
 
 def make_folder(tmp_path, with_states=True):

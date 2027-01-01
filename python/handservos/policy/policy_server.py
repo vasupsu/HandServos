@@ -2,9 +2,9 @@
 
 Run this on the Mac (or any machine with the `lerobot` environment):
 
-    python policy_server.py --checkpoint PATH/TO/checkpoints/040000/pretrained_model
-    python policy_server.py --checkpoint ... --selftest      # time one forward pass, then exit
-    python policy_server.py --dummy                          # no LeRobot: hold still (protocol test)
+    python -m handservos.policy.policy_server --checkpoint PATH/TO/checkpoints/040000/pretrained_model
+    python -m handservos.policy.policy_server --checkpoint ... --selftest      # time one forward pass, then exit
+    python -m handservos.policy.policy_server --dummy                          # no LeRobot: hold still (protocol test)
 
 Protocol (HTTP, JSON):
     GET  /health  -> {"ok": true, "cameras": [...], "n_action_steps": N, "image_size": [W, H]}

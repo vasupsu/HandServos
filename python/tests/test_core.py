@@ -6,10 +6,10 @@ import tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
-from arm import Arm, JOINT_NAMES, REST_POSE, SimBackend, WAKE_POSE
-from player import replay_samples, replay_waypoints
-from recorder import Recorder, load_recording
-from teleop import CONTROLS, InputState, Teleop, apply_deadzone
+from handservos.core.arm import Arm, JOINT_NAMES, REST_POSE, SimBackend, WAKE_POSE
+from handservos.teleop.player import replay_samples, replay_waypoints
+from handservos.core.recorder import Recorder, load_recording
+from handservos.teleop.teleop import CONTROLS, InputState, Teleop, apply_deadzone
 
 
 class FakeClock:
@@ -221,7 +221,7 @@ def test_teleop_saves_frames_from_all_cameras():
 
 
 def test_camera_pipelines():
-    from camera import csi_pipeline, usb_pipeline
+    from handservos.hardware.camera import csi_pipeline, usb_pipeline
     p = csi_pipeline(sensor_id=1, exposure_compensation=1)
     assert 'nvarguscamerasrc sensor-id=1 exposurecompensation=1' in p
     assert p.endswith('appsink drop=true max-buffers=1 sync=false')
@@ -244,7 +244,7 @@ def test_gst_camera_background_reader_rotate_and_release():
         print('   (skipped: needs numpy + cv2)')
         return
     import time
-    from camera import GstCamera
+    from handservos.hardware.camera import GstCamera
 
     class FakeCapture:
         def __init__(self, ok=True):
@@ -283,7 +283,7 @@ def test_gst_camera_background_reader_rotate_and_release():
 
 
 def test_pca9685_address_option():
-    from run_teleop import parse_args
+    from handservos.teleop.run_teleop import parse_args
     assert parse_args([]).pca9685_address == 0x43                     # default, not required
     assert parse_args(['--pca9685-address', '0x41']).pca9685_address == 0x41
     assert parse_args(['--pca9685-address', '41']).pca9685_address == 0x41   # always hex
@@ -326,8 +326,8 @@ def test_no_jogging_before_wake_without_manual_setup():
 
 
 def test_convert_alignment_and_missing_camera():
-    from convert_to_lerobot import build_episode
-    from recorder import Recorder
+    from handservos.data.convert_to_lerobot import build_episode
+    from handservos.core.recorder import Recorder
     r = Recorder(JOINT_NAMES, 20.0)
     r.start(0.0)
     for k in range(40):
@@ -346,7 +346,7 @@ def test_convert_alignment_and_missing_camera():
 
 
 def test_demo_video_episode_choice():
-    from make_demo_video import choose_episodes
+    from handservos.video.make_demo_video import choose_episodes
     assert choose_episodes([75.0] * 50, 150) == [0, 25]            # spread across the folder
     assert choose_episodes([75.0] * 1, 150) == [0]
     assert choose_episodes([75.0] * 50, 150, explicit=[3, 7]) == [3, 7]
