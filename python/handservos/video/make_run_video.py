@@ -1,7 +1,7 @@
 """Make a video from the images that `run_policy.py --save-frames DIR` saved.
 
-    python make_run_video.py live_frames                       # live_frames/run.mp4, USB camera
-    python make_run_video.py live_frames --speed 2 --out run_2x.mp4
+    python -m handservos.video.make_run_video live_frames                       # live_frames/run.mp4, USB camera
+    python -m handservos.video.make_run_video live_frames --speed 2 --out run_2x.mp4
 
 Uses only the USB (overhead) pictures, exactly as the model saw them (320x180 by default,
 shown larger).  Each picture is shown until the next one was sent to the policy, so the video

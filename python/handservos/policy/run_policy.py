@@ -2,9 +2,9 @@
 machine (policy_server.py, e.g. your Mac); this script only needs the packages the
 teleop already uses (cv2 with GStreamer, numpy, Jetson.GPIO / PCA9685 libraries).
 
-    python run_policy.py --server http://MAC_IP:8000 --pca9685-address 0x42 --cameras csi usb
-    python run_policy.py --server http://127.0.0.1:8000 --sim --cameras csi usb   # no servos
-    python run_policy.py ... --gamepad-stop     # gamepad disconnect or X (triangle) = stop
+    python -m handservos.policy.run_policy --server http://MAC_IP:8000 --pca9685-address 0x42 --cameras csi usb
+    python -m handservos.policy.run_policy --server http://127.0.0.1:8000 --sim --cameras csi usb   # no servos
+    python -m handservos.policy.run_policy ... --gamepad-stop     # gamepad disconnect or X (triangle) = stop
 
 What it does (mirrors how the demos were recorded):
   1. wakes the arm exactly like run_teleop.py (assumes it was left at the rest pose),
@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
-from arm import Arm, JOINT_NAMES, PCA9685Backend, SimBackend
+from handservos.core.arm import Arm, JOINT_NAMES, PCA9685Backend, SimBackend
 
 
 def http_json(url, payload=None, timeout=10.0):
@@ -213,7 +213,7 @@ def main(argv=None):
 
     backend = SimBackend() if args.sim else PCA9685Backend(address=args.pca9685_address)
     arm = Arm(backend)
-    from camera import open_cameras
+    from handservos.hardware.camera import open_cameras
     cameras = open_cameras(
         args.cameras, warmup=args.camera_warmup, csi_kw={'sensor_id': args.csi_sensor},
         usb_kw={'device': args.usb_device, 'rotate': args.usb_rotate, 'mjpg': args.usb_mjpg})

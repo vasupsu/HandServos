@@ -1,6 +1,6 @@
 """Does the policy aim the carry at the dish?  (run on the Mac, same venv as the server)
 
-    python probe_carry.py --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
+    python -m handservos.probes.probe_carry --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
 
 For every demo it takes the moment just before the arm starts to turn towards the dish
 (after the grasp) and asks the policy for the next 2 s, giving it the joint angles of demo i
@@ -15,9 +15,9 @@ import sys
 
 import numpy as np
 
-from analyze_demos import claw_events
-from arm import JOINT_NAMES
-from recorder import load_recording
+from handservos.data.analyze_demos import claw_events
+from handservos.core.arm import JOINT_NAMES
+from handservos.core.recorder import load_recording
 
 TURN = JOINT_NAMES.index('shoulder_turn')
 LIFT = JOINT_NAMES.index('shoulder_lift')
@@ -79,8 +79,8 @@ def main(argv=None):
     p.add_argument('--others', type=int, default=3, help='other demos to take images from')
     args = p.parse_args(argv)
 
-    from policy_server import ACTRunner
-    from probe_policy import load_demo
+    from handservos.policy.policy_server import ACTRunner
+    from handservos.probes.probe_policy import load_demo
     runner = ACTRunner(args.checkpoint, args.device, 40)      # plan the full 2 s chunk
     files = sorted(glob.glob(os.path.join(args.recordings, 'rec_*.json')))
     step = max(1, len(files) // max(1, args.demos))

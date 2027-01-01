@@ -8,9 +8,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import numpy as np
 
-import policy_server
-import run_policy
-from arm import Arm, JOINT_NAMES, SimBackend
+from handservos.policy import policy_server
+from handservos.policy import run_policy
+from handservos.core.arm import Arm, JOINT_NAMES, SimBackend
 
 
 class FakeClock:
@@ -64,9 +64,9 @@ def test_policy_round_trip_and_step_limit():
 
 
 def test_trim_still_keeps_motion_and_shortens_pauses():
-    from convert_to_lerobot import build_episode, trim_still_indices
-    from recorder import Recorder
-    from arm import REST_POSE
+    from handservos.data.convert_to_lerobot import build_episode, trim_still_indices
+    from handservos.core.recorder import Recorder
+    from handservos.core.arm import REST_POSE
     r = Recorder(JOINT_NAMES, 20.0)
     r.start(0.0)
     for k in range(400):                       # move 5 s, stand still 10 s, then move claw
@@ -88,9 +88,9 @@ def test_trim_still_keeps_motion_and_shortens_pauses():
 
 
 def test_retry_demos_are_left_out():
-    from convert_to_lerobot import count_claw_moves, reject_reason
-    from recorder import Recorder
-    from arm import REST_POSE
+    from handservos.data.convert_to_lerobot import count_claw_moves, reject_reason
+    from handservos.core.recorder import Recorder
+    from handservos.core.arm import REST_POSE
 
     def demo(claw_changes, seconds=20):
         r = Recorder(JOINT_NAMES, 20.0)

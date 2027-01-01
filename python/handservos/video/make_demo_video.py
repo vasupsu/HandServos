@@ -1,7 +1,7 @@
 """Make a short video showing how the training images were recorded.
 
-    python make_demo_video.py RECORDINGS_DIR                # demo.mp4, about 2.5 min
-    python make_demo_video.py RECORDINGS_DIR --out how_data_was_made.mp4 \
+    python -m handservos.video.make_demo_video RECORDINGS_DIR                # demo.mp4, about 2.5 min
+    python -m handservos.video.make_demo_video RECORDINGS_DIR --out how_data_was_made.mp4 \
         --target-seconds 150 --episodes 3 20 41
 
 Every video frame shows the CSI (wrist) and USB (overhead) images side by side,

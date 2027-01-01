@@ -1,7 +1,7 @@
 """Convert teleop recordings (rec_*.json + frame folders) to a LeRobot dataset.
 
-    python convert_to_lerobot.py RECORDINGS_DIR --dry-run
-    python convert_to_lerobot.py RECORDINGS_DIR --task "pick up the cloth" \
+    python -m handservos.data.convert_to_lerobot RECORDINGS_DIR --dry-run
+    python -m handservos.data.convert_to_lerobot RECORDINGS_DIR --task "pick up the cloth" \
         --repo-id vasupsu/arm_demos --out-dir ./lerobot_data
 
 Each recording becomes one episode:
@@ -24,8 +24,8 @@ import glob
 import os
 import sys
 
-from recorder import load_recording
-from arm import JOINT_NAMES
+from handservos.core.recorder import load_recording
+from handservos.core.arm import JOINT_NAMES
 
 
 def find_recordings(folder):

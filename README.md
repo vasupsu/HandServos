@@ -68,11 +68,11 @@ drives one joint, all joints can move at once, and stick deflection sets speed.
 
 ```bash
 cd HandServos/python
-python run_teleop.py --test-pad     # check what your gamepad reports (axis/button names)
-python run_teleop.py --sim          # real gamepad, fake servos: check the mapping safely
-python run_teleop.py                # real arm
-python run_teleop.py --cameras csi usb   # also save frames from both cameras while recording
-python camera_test.py               # grab a frame from each camera
+python -m handservos.teleop.run_teleop --test-pad     # check what your gamepad reports (axis/button names)
+python -m handservos.teleop.run_teleop --sim          # real gamepad, fake servos: check the mapping safely
+python -m handservos.teleop.run_teleop                # real arm
+python -m handservos.teleop.run_teleop --cameras csi usb   # also save frames from both cameras while recording
+python -m handservos.hardware.camera_test               # grab a frame from each camera
 python tests/test_core.py           # hardware-free tests
 ```
 
@@ -85,7 +85,7 @@ startup. If the address is not on the bus, the script stops with
 `PCA9685 address 0x.. not found; I2C devices found: [...]`.
 
 ```bash
-python run_teleop.py --pca9685-address 0x41   # board at a different address
+python -m handservos.teleop.run_teleop --pca9685-address 0x41   # board at a different address
 ```
 
 | Input | Action |
@@ -117,9 +117,9 @@ across the folder, aiming for about 2.5 minutes:
 
 ```bash
 cd python
-python make_demo_video.py ../recordings_1227_0413 --out how_data_was_made.mp4
-python make_demo_video.py ../recordings_1227_0413 --episodes 3 20 41   # choose demos
-python make_demo_video.py ../recordings_1227_0413 --speed 2            # 2x speed, more demos
+python -m handservos.video.make_demo_video ../recordings_1227_0413 --out how_data_was_made.mp4
+python -m handservos.video.make_demo_video ../recordings_1227_0413 --episodes 3 20 41   # choose demos
+python -m handservos.video.make_demo_video ../recordings_1227_0413 --speed 2            # 2x speed, more demos
 ```
 
 ## Training data
@@ -130,8 +130,8 @@ action = next step's angles, plus resized camera frames):
 
 ```bash
 cd python
-python convert_to_lerobot.py ../recordings --dry-run        # check the data, write nothing
-python convert_to_lerobot.py ../recordings --task "pick up the cloth" \
+python -m handservos.data.convert_to_lerobot ../recordings --dry-run        # check the data, write nothing
+python -m handservos.data.convert_to_lerobot ../recordings --task "pick up the cloth" \
     --repo-id local/arm_demos --out-dir ./lerobot_data
 ```
 
@@ -154,14 +154,14 @@ after opening; the first frames are dark with a colour cast. The tools wait 5 se
 after opening the cameras (`--camera-warmup` / `--warmup` to change it).
 
 ```bash
-python camera_test.py                              # saves csi_test.jpg and usb_test.jpg
-python camera_test.py --cameras usb --usb-device /dev/video0
-python camera_test.py --usb-rotate 90              # rotate the USB image (0/90/180/270)
-python camera_test.py --usb-mjpg                   # ask the USB camera for MJPEG
-python camera_test.py --csi-exposure-comp 1        # brighten the CSI image (-2..2)
+python -m handservos.hardware.camera_test                              # saves csi_test.jpg and usb_test.jpg
+python -m handservos.hardware.camera_test --cameras usb --usb-device /dev/video0
+python -m handservos.hardware.camera_test --usb-rotate 90              # rotate the USB image (0/90/180/270)
+python -m handservos.hardware.camera_test --usb-mjpg                   # ask the USB camera for MJPEG
+python -m handservos.hardware.camera_test --csi-exposure-comp 1        # brighten the CSI image (-2..2)
 
-python run_teleop.py --cameras csi usb  # save frames from both while recording
-python run_teleop.py --cameras usb --frame-every 2 # USB only, a frame every 2 ticks (10 Hz)
+python -m handservos.teleop.run_teleop --cameras csi usb  # save frames from both while recording
+python -m handservos.teleop.run_teleop --cameras usb --frame-every 2 # USB only, a frame every 2 ticks (10 Hz)
 ```
 
 While recording, frames go to `recordings/<name>_frames/csi/` and
@@ -178,7 +178,25 @@ for the USB camera, find the device with `v4l2-ctl --list-devices`.
 cd ServoKit
 source servo_venv_py3_10/bin/activate
 cd HandServos/python
-python servoPlay_HandServos.py [saved_moves.json]
+python legacy/servoPlay_HandServos.py [saved_moves.json]
 ```
 
 Optional argument: path to a JSON file of saved moves to replay when recording starts (press **B**).
+
+## Code layout
+
+Everything importable lives in the `handservos` package under `python/`; run commands from `python/`.
+
+| Folder | Runs on | Contents |
+|---|---|---|
+| `handservos/core` | everywhere | `arm.py` (Arm, backends, poses), `recorder.py` (recordings) |
+| `handservos/hardware` | Jetson | `camera.py`, `camera_test.py`, `frame_saver.py` |
+| `handservos/teleop` | Jetson | `run_teleop.py`, `teleop.py`, `player.py` |
+| `handservos/policy` | Jetson / Mac | `run_policy.py` (runs the policy, Jetson), `policy_server.py` (serves a checkpoint, Mac) |
+| `handservos/data` | Mac | `convert_to_lerobot.py`, `analyze_demos.py` |
+| `handservos/probes` | Mac | `probe_policy.py`, `probe_carry.py`, `probe_cube.py` |
+| `handservos/video` | Mac | `make_demo_video.py`, `make_run_video.py` |
+| `legacy` | Jetson | old standalone servo scripts |
+| `tests` | any | `python -m pytest tests` |
+
+Scripts are run as modules, for example `python -m handservos.teleop.run_teleop --cameras csi usb`.

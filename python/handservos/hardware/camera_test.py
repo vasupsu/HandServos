@@ -1,14 +1,14 @@
 """Grab a frame from each camera (after a warm-up) and save it. Works headless.
 
-    python camera_test.py                    # both cameras -> csi_test.jpg, usb_test.jpg
-    python camera_test.py --cameras usb --usb-device /dev/video0 --usb-rotate 90
-    python camera_test.py --warmup 8         # if the CSI image is still dark
+    python -m handservos.hardware.camera_test                    # both cameras -> csi_test.jpg, usb_test.jpg
+    python -m handservos.hardware.camera_test --cameras usb --usb-device /dev/video0 --usb-rotate 90
+    python -m handservos.hardware.camera_test --warmup 8         # if the CSI image is still dark
 """
 import argparse
 import os
 import sys
 
-from camera import open_cameras
+from handservos.hardware.camera import open_cameras
 
 
 def main(argv=None):

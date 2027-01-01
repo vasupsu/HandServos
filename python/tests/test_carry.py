@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import numpy as np
 
-import probe_carry
+from handservos.probes import probe_carry
 
 
 def test_carry_start_finds_first_real_move():

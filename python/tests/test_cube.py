@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import numpy as np
 
-import probe_cube
+from handservos.probes import probe_cube
 
 
 def test_verdict_separates_seeing_from_not_seeing():

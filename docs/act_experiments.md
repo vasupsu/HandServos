@@ -151,21 +151,21 @@ on unseen placements because all demos were in training.
 
 ```bash
 # Convert
-python convert_to_lerobot.py ../recordings_1227_0413 --repo-id local/arm_demos \
+python -m handservos.data.convert_to_lerobot ../recordings_1227_0413 --repo-id local/arm_demos \
     --out-dir ./lerobot_data --trim-idle 0.3 --max-claw-moves 2
 
 # Serve (Mac)
-python policy_server.py --checkpoint ./arm_act_trim0.3/checkpoints/030000/pretrained_model \
+python -m handservos.policy.policy_server --checkpoint ./arm_act_trim0.3/checkpoints/030000/pretrained_model \
     --device cpu
 
 # Run (Jetson)
-python run_policy.py --server http://MAC_IP:8000 --cameras csi usb \
+python -m handservos.policy.run_policy --server http://MAC_IP:8000 --cameras csi usb \
     --pca9685-address 0x42 --gamepad-stop --save-frames ./live_frames
 
 # Analyse demos and probe a checkpoint (Mac)
-python analyze_demos.py ../recordings_1227_0413
-python probe_policy.py --checkpoint PATH --recordings ../recordings_1227_0413 --device cpu
-python probe_carry.py  --checkpoint PATH --recordings ../recordings_1227_0413 --device cpu
+python -m handservos.data.analyze_demos ../recordings_1227_0413
+python -m handservos.probes.probe_policy --checkpoint PATH --recordings ../recordings_1227_0413 --device cpu
+python -m handservos.probes.probe_carry  --checkpoint PATH --recordings ../recordings_1227_0413 --device cpu
 ```
 
 Adjust the folder arguments and the server port to your setup. See `python <script> --help`

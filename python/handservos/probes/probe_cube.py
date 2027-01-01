@@ -1,6 +1,6 @@
 """Does the policy find the cube?  (run on the Mac, same venv as the server)
 
-    python probe_cube.py --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
+    python -m handservos.probes.probe_cube --checkpoint PATH/TO/pretrained_model --recordings ../recordings_1227_0413 --device cpu
 
 Every demo starts from the same pose, so at the start the joint angles say nothing about where
 the cube is; the plan can only depend on the camera images.  For each demo the policy gets the
@@ -19,10 +19,10 @@ import sys
 
 import numpy as np
 
-from analyze_demos import claw_events
-from arm import JOINT_NAMES
-from probe_carry import corr, state_at
-from recorder import load_recording
+from handservos.data.analyze_demos import claw_events
+from handservos.core.arm import JOINT_NAMES
+from handservos.probes.probe_carry import corr, state_at
+from handservos.core.recorder import load_recording
 
 CHECK = ['shoulder_turn', 'shoulder_lift', 'elbow_lift']
 WAKE_POSE = [70, 90, 40, 80, 30, 1]      # claw, shoulder_turn, shoulder_lift, elbow, wrist_lift, wrist_turn
@@ -60,8 +60,8 @@ def main(argv=None):
                         'poses differ a little), so only the images can tell it where the cube is')
     args = p.parse_args(argv)
 
-    from policy_server import ACTRunner
-    from probe_policy import load_demo
+    from handservos.policy.policy_server import ACTRunner
+    from handservos.probes.probe_policy import load_demo
     runner = ACTRunner(args.checkpoint, args.device, 40)      # plan the full 2 s chunk
     files = sorted(glob.glob(os.path.join(args.recordings, 'rec_*.json')))
     step = max(1, len(files) // max(1, args.demos))
